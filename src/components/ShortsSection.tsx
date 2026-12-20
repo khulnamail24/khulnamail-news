@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import SectionHeader from "@/components/SectionHeader";
 import { SHORTS_ITEMS, ShortVideoItem } from "@/data/shortsNews";
 
 function ShortsPlayIcon({ className = "h-12 w-12" }: { className?: string }) {
@@ -55,17 +56,10 @@ export default function ShortsSection() {
       aria-label="শর্টস"
       className="mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8"
     >
-      {/* Centered Header with Side Rules */}
-      <div className="mb-6 flex items-center gap-4">
-        <span className="h-px flex-1 bg-slate-300 dark:bg-slate-700" aria-hidden="true" />
-        <h2 className="shrink-0 text-[22px] font-bold leading-none text-brand-green dark:text-emerald-400 xl:text-[24px]">
-          শর্টস
-        </h2>
-        <span className="h-px flex-1 bg-slate-300 dark:bg-slate-700" aria-hidden="true" />
-      </div>
+      <SectionHeader title="শর্টস" href="#shorts-all" />
 
       {/* Horizontal 9:16 Reels Strip with Left / Right Arrows */}
-      <div className="relative">
+      <div className="relative mt-5">
         <button
           type="button"
           onClick={() => scrollByDirection("left")}
@@ -97,7 +91,7 @@ export default function ShortsSection() {
               key={item.id}
               type="button"
               onClick={() => setActiveShort(item)}
-              className="group relative aspect-[9/16] w-[210px] shrink-0 snap-start cursor-pointer overflow-hidden rounded-xl bg-slate-900 text-left shadow-md transition hover:shadow-xl sm:w-[235px] lg:w-[calc((100%-64px)/5)]"
+              className="group relative aspect-[9/16] w-[210px] shrink-0 snap-start cursor-pointer overflow-hidden bg-slate-900 text-left shadow-md transition hover:shadow-xl sm:w-[235px] lg:w-[calc((100%-64px)/5)]"
             >
               <Image
                 src={item.thumbnail}

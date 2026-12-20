@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import SectionHeader from "@/components/SectionHeader";
 import {
   KHULNA_DISTRICTS,
   KHULNA_REGION_NEWS,
@@ -52,31 +53,7 @@ export default function KhulnaRegionSection() {
       aria-label="খুলনাঞ্চল"
       className="mx-auto w-full max-w-[1440px] px-4 pb-12 sm:px-6 lg:px-8"
     >
-      {/* Section Header */}
-      <div className="flex items-center justify-between pb-2.5">
-        <div className="flex items-center gap-3">
-          <span className="flex h-8 w-1.5 flex-col overflow-hidden rounded-full" aria-hidden="true">
-            <span className="h-1/2 w-full bg-brand-green" />
-            <span className="h-1/2 w-full bg-brand-red" />
-          </span>
-          <h2 className="text-[24px] font-bold leading-none text-[#141715] dark:text-slate-100 xl:text-[28px]">
-            খুলনাঞ্চল
-          </h2>
-        </div>
-
-        <Link
-          href="#khulna-all"
-          className="text-[15px] font-bold text-brand-red transition-colors hover:text-brand-green dark:hover:text-emerald-400"
-        >
-          সব খবর &raquo;
-        </Link>
-      </div>
-
-      {/* Editorial Dual-Color Divider */}
-      <div
-        className="h-[3px] w-full bg-[linear-gradient(90deg,#026B06_0%,#026B06_35%,#E60000_35%,#E60000_50%,#e2e8f0_50%,#e2e8f0_100%)] dark:bg-[linear-gradient(90deg,#026B06_0%,#026B06_35%,#E60000_35%,#E60000_50%,#334155_50%,#334155_100%)]"
-        aria-hidden="true"
-      />
+      <SectionHeader title="খুলনাঞ্চল" href="#khulna-all" />
 
       {/* District Filter Tabs */}
       <div

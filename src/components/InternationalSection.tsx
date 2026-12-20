@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import SectionHeader from "@/components/SectionHeader";
 import {
   INTERNATIONAL_BOTTOM_STORIES,
   INTERNATIONAL_LEAD_STORY,
@@ -11,7 +12,7 @@ function SideHorizontalCard({ item }: { item: InternationalNewsItem }) {
   return (
     <article className="py-4 first:pt-0 last:pb-0">
       <Link href={item.href} className="group flex items-center gap-4">
-        <div className="relative aspect-[16/10] w-[155px] shrink-0 overflow-hidden rounded-lg bg-slate-200 dark:bg-slate-800 sm:w-[200px]">
+        <div className="relative aspect-[16/10] w-[155px] shrink-0 overflow-hidden bg-slate-200 dark:bg-slate-800 sm:w-[200px]">
           <Image
             src={item.image}
             alt={item.imageAlt}
@@ -32,7 +33,7 @@ function BottomCard({ item }: { item: InternationalNewsItem }) {
   return (
     <article className="group flex flex-col">
       <Link href={item.href} className="block">
-        <div className="relative aspect-[16/10] w-full overflow-hidden rounded-lg bg-slate-200 dark:bg-slate-800">
+        <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-200 dark:bg-slate-800">
           <Image
             src={item.image}
             alt={item.imageAlt}
@@ -56,22 +57,13 @@ export default function InternationalSection() {
       aria-label="আন্তর্জাতিক"
       className="mx-auto w-full max-w-[1440px] px-4 pb-12 sm:px-6 lg:px-8"
     >
-      {/* Header Row with Brand Red Marker */}
-      <div className="border-b border-slate-200 pb-2.5 dark:border-slate-800">
-        <Link
-          href="#international-all"
-          className="inline-flex items-center gap-2.5 text-[24px] font-bold leading-none text-[#141715] transition-colors hover:text-brand-green dark:text-slate-100 dark:hover:text-emerald-400 xl:text-[26px]"
-        >
-          <span className="h-6 w-2 bg-brand-red" aria-hidden="true" />
-          <span>আন্তর্জাতিক</span>
-        </Link>
-      </div>
+      <SectionHeader title="আন্তর্জাতিক" href="#international-all" />
 
       {/* Top Row: Left Featured Story + Right 3 Horizontal (Image Left, Text Right) */}
       <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch lg:gap-0">
         <article className="flex h-full flex-col lg:col-span-6 lg:border-r lg:border-slate-200 lg:pr-6 dark:lg:border-slate-800">
           <Link href={INTERNATIONAL_LEAD_STORY.href} className="group flex h-full flex-col">
-            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-lg bg-slate-200 dark:bg-slate-800 lg:aspect-auto lg:flex-1">
+            <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-200 dark:bg-slate-800 lg:aspect-auto lg:flex-1">
               <Image
                 src={INTERNATIONAL_LEAD_STORY.image}
                 alt={INTERNATIONAL_LEAD_STORY.imageAlt}

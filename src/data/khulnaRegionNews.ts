@@ -35,7 +35,7 @@ export const KHULNA_REGION_NEWS: KhulnaNewsItem[] = [
     image: "/images/news-1.jpg",
     imageAlt: "খুলনার রূপসা সেতু ও নদীপারের দৃশ্য",
     timeAgo: "২০ মিনিট আগে",
-    href: "#khulna-1",
+    href: "/news/kh-1",
   },
   {
     id: "kh-2",
@@ -46,7 +46,7 @@ export const KHULNA_REGION_NEWS: KhulnaNewsItem[] = [
     image: "/images/khulna-jessore.jpg",
     imageAlt: "যশোরের গদখালীর রঙিন ফুলের বাগান",
     timeAgo: "৩৫ মিনিট আগে",
-    href: "#khulna-2",
+    href: "/news/kh-2",
   },
   {
     id: "kh-3",
@@ -57,7 +57,7 @@ export const KHULNA_REGION_NEWS: KhulnaNewsItem[] = [
     image: "/images/news-12.jpg",
     imageAlt: "সাতক্ষীরার নদীতে মাছ ধরার ও পণ্যবাহী নৌকা",
     timeAgo: "৫০ মিনিট আগে",
-    href: "#khulna-3",
+    href: "/news/kh-3",
   },
   {
     id: "kh-4",
@@ -68,7 +68,7 @@ export const KHULNA_REGION_NEWS: KhulnaNewsItem[] = [
     image: "/images/news-10.jpg",
     imageAlt: "নদীর সেতুর ওপর দিয়ে চলাচলরত যাত্রীবাহী ট্রেন",
     timeAgo: "১ ঘণ্টা আগে",
-    href: "#khulna-4",
+    href: "/news/kh-4",
   },
   {
     id: "kh-5",
@@ -79,7 +79,7 @@ export const KHULNA_REGION_NEWS: KhulnaNewsItem[] = [
     image: "/images/news-11.jpg",
     imageAlt: "আধুনিক লাইব্রেরিতে অধ্যয়নরত শিক্ষার্থীরা",
     timeAgo: "১ ঘণ্টা আগে",
-    href: "#khulna-5",
+    href: "/news/kh-5",
   },
   {
     id: "kh-6",
@@ -90,7 +90,7 @@ export const KHULNA_REGION_NEWS: KhulnaNewsItem[] = [
     image: "/images/news-8.jpg",
     imageAlt: "ঝিনাইদহের বাজারে তাজা শীতকালীন সবজি",
     timeAgo: "২ ঘণ্টা আগে",
-    href: "#khulna-6",
+    href: "/news/kh-6",
   },
   {
     id: "kh-7",
@@ -101,7 +101,7 @@ export const KHULNA_REGION_NEWS: KhulnaNewsItem[] = [
     image: "/images/news-6.jpg",
     imageAlt: "সবুজ কৃষি গবেষণা ক্যাম্পাস ও ফসলের মাঠ",
     timeAgo: "২ ঘণ্টা আগে",
-    href: "#khulna-7",
+    href: "/news/kh-7",
   },
   {
     id: "kh-8",
@@ -112,7 +112,7 @@ export const KHULNA_REGION_NEWS: KhulnaNewsItem[] = [
     image: "/images/news-12.jpg",
     imageAlt: "মাগুরার নদীপথে ঐতিহ্যবাহী নৌকা চলাচল",
     timeAgo: "৩ ঘণ্টা আগে",
-    href: "#khulna-8",
+    href: "/news/kh-8",
   },
   {
     id: "kh-9",
@@ -123,7 +123,7 @@ export const KHULNA_REGION_NEWS: KhulnaNewsItem[] = [
     image: "/images/news-3.jpg",
     imageAlt: "মোংলা বন্দরে রপ্তানিযোগ্য পণ্যবাহী কন্টেইনার",
     timeAgo: "৩ ঘণ্টা আগে",
-    href: "#khulna-9",
+    href: "/news/kh-9",
   },
   {
     id: "kh-10",
@@ -134,6 +134,6 @@ export const KHULNA_REGION_NEWS: KhulnaNewsItem[] = [
     image: "/images/news-4.jpg",
     imageAlt: "নদীপথে সবুজ প্রকৃতির মাঝে পর্যটকবাহী নৌকা",
     timeAgo: "৪ ঘণ্টা আগে",
-    href: "#khulna-10",
+    href: "/news/kh-10",
   },
 ];

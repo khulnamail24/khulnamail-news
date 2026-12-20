@@ -586,7 +586,7 @@ export default function Navbar() {
                         </button>
 
                         {isOpen && (
-                          <ul className="hidden lg:block absolute left-0 top-full z-50 min-w-[185px] rounded-b-md border border-slate-200 bg-white py-1.5 text-slate-800 shadow-xl dark:border-slate-700 dark:bg-[#1e2430] dark:text-slate-100">
+                          <ul className="hidden lg:block absolute right-0 top-full z-50 min-w-[185px] rounded-b-md border border-slate-200 bg-white py-1.5 text-slate-800 shadow-xl dark:border-slate-700 dark:bg-[#1e2430] dark:text-slate-100">
                             {item.children?.map((sub) => (
                               <li key={sub.label}>
                                 <Link

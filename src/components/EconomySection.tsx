@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import SectionHeader from "@/components/SectionHeader";
 import {
   ECONOMY_GRID_STORIES,
   ECONOMY_LEAD_STORY,
@@ -10,7 +11,7 @@ function EconomyCard({ item }: { item: EconomyNewsItem }) {
   return (
     <article className="group flex flex-col">
       <Link href={item.href} className="block">
-        <div className="relative aspect-[16/10] w-full overflow-hidden rounded-sm bg-slate-200 dark:bg-slate-800">
+        <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-200 dark:bg-slate-800">
           <Image
             src={item.image}
             alt={item.imageAlt}
@@ -37,21 +38,14 @@ export default function EconomySection() {
       aria-label="অর্থনীতি"
       className="mx-auto w-full max-w-[1440px] px-4 pb-12 sm:px-6 lg:px-8"
     >
-      {/* Centered Header with Side Rules */}
-      <div className="mb-6 flex items-center gap-4">
-        <span className="h-px flex-1 bg-slate-300 dark:bg-slate-700" aria-hidden="true" />
-        <h2 className="shrink-0 text-[22px] font-bold leading-none text-brand-green dark:text-emerald-400 xl:text-[24px]">
-          অর্থনীতি
-        </h2>
-        <span className="h-px flex-1 bg-slate-300 dark:bg-slate-700" aria-hidden="true" />
-      </div>
+      <SectionHeader title="অর্থনীতি" href="#economy-all" />
 
       {/* 2-Part Editorial Grid */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch lg:gap-0">
+      <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch lg:gap-0">
         {/* Left Featured Story */}
         <article className="flex h-full flex-col lg:col-span-5 lg:border-r lg:border-slate-200 lg:pr-6 dark:lg:border-slate-800">
           <Link href={ECONOMY_LEAD_STORY.href} className="group flex h-full flex-col">
-            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-sm bg-slate-200 dark:bg-slate-800 lg:aspect-auto lg:flex-1">
+            <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-200 dark:bg-slate-800 lg:aspect-auto lg:flex-1">
               <Image
                 src={ECONOMY_LEAD_STORY.image}
                 alt={ECONOMY_LEAD_STORY.imageAlt}
@@ -96,19 +90,6 @@ export default function EconomySection() {
             ))}
           </div>
         </div>
-      </div>
-
-      {/* Bottom-Right More Link */}
-      <div className="mt-4 flex justify-end">
-        <Link
-          href="#economy-all"
-          aria-label="অর্থনীতির আরও খবর"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-sm text-brand-green transition hover:bg-brand-green/10 hover:text-brand-red dark:text-emerald-400"
-        >
-          <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="m13 17 5-5-5-5M6 17l5-5-5-5" />
-          </svg>
-        </Link>
       </div>
     </section>
   );

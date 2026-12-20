@@ -42,7 +42,7 @@ function VideoCard({
       <button
         type="button"
         onClick={() => onPlay(item)}
-        className="group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-md bg-[#22252A] text-left shadow-md transition hover:shadow-xl dark:bg-[#1a1d24]"
+        className="group flex h-full w-full cursor-pointer flex-col overflow-hidden bg-[#22252A] text-left shadow-md transition hover:shadow-xl dark:bg-[#1a1d24]"
       >
         {/* 16:9 Video Thumbnail Stage */}
         <div className="relative aspect-video w-full overflow-hidden bg-black">

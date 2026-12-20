@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import SectionHeader from "@/components/SectionHeader";
 import {
   SPORTS_BOTTOM_STORIES,
   SPORTS_GRID_STORIES,
@@ -17,7 +18,7 @@ function SportsCard({
   return (
     <article className="group flex flex-col">
       <Link href={item.href} className="block">
-        <div className="relative aspect-[16/10] w-full overflow-hidden rounded-lg bg-slate-200 dark:bg-slate-800">
+        <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-200 dark:bg-slate-800">
           <Image
             src={item.image}
             alt={item.imageAlt}
@@ -51,37 +52,7 @@ export default function SportsSection() {
       aria-label="স্পোর্টস"
       className="mx-auto w-full max-w-[1440px] px-4 pb-12 sm:px-6 lg:px-8"
     >
-      {/* Section Header */}
-      <div className="relative flex items-center justify-between border-b border-slate-200 pb-2.5 dark:border-slate-800">
-        <h2 className="text-[24px] font-bold leading-none text-[#141715] dark:text-slate-100 xl:text-[26px]">
-          স্পোর্টস
-        </h2>
-
-        <Link
-          href="#sports-all"
-          className="inline-flex items-center gap-1 text-[15px] font-semibold text-slate-600 transition-colors hover:text-brand-red dark:text-slate-300 dark:hover:text-red-400"
-        >
-          <span>আরও পড়ুন</span>
-          <svg
-            viewBox="0 0 20 20"
-            className="h-4 w-4 text-brand-red"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="m7.5 4.5 5.5 5.5-5.5 5.5" />
-          </svg>
-        </Link>
-
-        {/* Brand Dual-Color Underline */}
-        <span
-          className="absolute bottom-[-1px] left-0 h-[3px] w-20 bg-[linear-gradient(90deg,#026B06_0%,#026B06_50%,#E60000_50%,#E60000_100%)]"
-          aria-hidden="true"
-        />
-      </div>
+      <SectionHeader title="স্পোর্টস" href="#sports-all" />
 
       {/* Top Bento Row: Big Overlay Lead (Left) + 2x2 Grid (Right) */}
       <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -89,7 +60,7 @@ export default function SportsSection() {
         <article className="lg:col-span-6">
           <Link
             href={SPORTS_LEAD_STORY.href}
-            className="group relative block h-[300px] w-full overflow-hidden rounded-lg bg-slate-900 sm:h-[380px] lg:h-full lg:min-h-[430px]"
+            className="group relative block h-[300px] w-full overflow-hidden bg-slate-900 sm:h-[380px] lg:h-full lg:min-h-[430px]"
           >
             <Image
               src={SPORTS_LEAD_STORY.image}

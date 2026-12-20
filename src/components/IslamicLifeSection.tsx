@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import SectionHeader from "@/components/SectionHeader";
 import {
   ISLAMIC_BOTTOM_STORIES,
   ISLAMIC_LEAD_STORY,
@@ -11,7 +12,7 @@ function IslamicCard({ item }: { item: IslamicNewsItem }) {
   return (
     <article className="group flex flex-col">
       <Link href={item.href} className="block">
-        <div className="relative aspect-[16/9] w-full overflow-hidden rounded-lg bg-slate-200 dark:bg-slate-800">
+        <div className="relative aspect-[16/9] w-full overflow-hidden bg-slate-200 dark:bg-slate-800">
           <Image
             src={item.image}
             alt={item.imageAlt}
@@ -37,31 +38,14 @@ export default function IslamicLifeSection() {
       aria-label="ইসলামী জীবন"
       className="mx-auto w-full max-w-[1440px] px-4 pb-12 sm:px-6 lg:px-8"
     >
-      {/* Section Header */}
-      <div className="relative flex items-center justify-between border-b border-slate-200 pb-2.5 dark:border-slate-800">
-        <Link
-          href="#islam-all"
-          className="inline-flex items-center gap-1.5 text-[24px] font-bold leading-none text-[#141715] transition-colors hover:text-brand-green dark:text-slate-100 dark:hover:text-emerald-400 xl:text-[26px]"
-        >
-          <span>ইসলামী জীবন</span>
-          <span className="text-brand-green dark:text-emerald-400" aria-hidden="true">
-            &raquo;
-          </span>
-        </Link>
-
-        {/* Brand Dual-Color Underline */}
-        <span
-          className="absolute bottom-[-1px] left-0 h-[3px] w-28 bg-[linear-gradient(90deg,#026B06_0%,#026B06_65%,#E60000_65%,#E60000_100%)]"
-          aria-hidden="true"
-        />
-      </div>
+      <SectionHeader title="ইসলামী জীবন" href="#islam-all" />
 
       {/* 2-Column Asymmetric Grid (Equal Height Aligned Flush) */}
       <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
         {/* Left Column: 1 Large Featured Story */}
         <article className="flex h-full flex-col lg:col-span-6">
           <Link href={ISLAMIC_LEAD_STORY.href} className="group flex h-full flex-col">
-            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-lg bg-slate-200 dark:bg-slate-800 lg:aspect-auto lg:flex-1">
+            <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-200 dark:bg-slate-800 lg:aspect-auto lg:flex-1">
               <Image
                 src={ISLAMIC_LEAD_STORY.image}
                 alt={ISLAMIC_LEAD_STORY.imageAlt}

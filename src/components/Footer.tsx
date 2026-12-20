@@ -3,16 +3,16 @@ import Link from "next/link";
 import { SOCIAL_LINKS, SocialItem } from "@/data/navigation";
 
 const CATEGORY_LINKS = [
-  { label: "সর্বশেষ", href: "#top" },
-  { label: "খুলনাঞ্চল", href: "#khulna" },
-  { label: "অর্থনীতি", href: "#economy" },
-  { label: "স্পোর্টস", href: "#sports" },
-  { label: "জীবনযাপন", href: "#lifestyle" },
-  { label: "ইসলামী জীবন", href: "#islam" },
-  { label: "শর্টস", href: "#shorts" },
-  { label: "ফটো", href: "#photo-gallery" },
-  { label: "ভিডিও", href: "#video" },
-  { label: "হোম", href: "/" },
+  { label: "সর্বশেষ", href: "/#top" },
+  { label: "খুলনাঞ্চল", href: "/#khulna" },
+  { label: "অর্থনীতি", href: "/#economy" },
+  { label: "আন্তর্জাতিক", href: "/#international" },
+  { label: "স্পোর্টস", href: "/#sports" },
+  { label: "জীবনযাপন", href: "/#lifestyle" },
+  { label: "ইসলামী জীবন", href: "/#islam" },
+  { label: "শর্টস", href: "/#shorts" },
+  { label: "ফটো", href: "/#photo-gallery" },
+  { label: "ভিডিও", href: "/#video" },
 ];
 
 const KHULNA_DISTRICT_LINKS = [
@@ -97,12 +97,6 @@ export default function Footer() {
               <div className="mt-4 space-y-1.5 text-[14px] text-slate-700 dark:text-slate-300">
                 <p>
                   <span className="font-bold text-slate-900 dark:text-white">
-                    সম্পাদক ও প্রকাশক:
-                  </span>{" "}
-                  খুলনা মেইল মিডিয়া
-                </p>
-                <p>
-                  <span className="font-bold text-slate-900 dark:text-white">
                     কার্যালয়:
                   </span>{" "}
                   কেডিএ এভিনিউ, খুলনা-৯১০০
@@ -149,7 +143,7 @@ export default function Footer() {
                 {KHULNA_DISTRICT_LINKS.map((district) => (
                   <li key={district}>
                     <Link
-                      href="#khulna"
+                      href="/#khulna"
                       className="transition-colors hover:text-brand-red dark:hover:text-red-400"
                     >
                       {district}
