@@ -7,6 +7,7 @@ import {
   INTERNATIONAL_SIDE_STORIES,
   InternationalNewsItem,
 } from "@/data/internationalNews";
+import type { LiveArticleSummary } from "@/lib/liveArticles";
 
 function SideHorizontalCard({ item }: { item: InternationalNewsItem }) {
   return (
@@ -50,7 +51,29 @@ function BottomCard({ item }: { item: InternationalNewsItem }) {
   );
 }
 
-export default function InternationalSection() {
+export default function InternationalSection({
+  liveItems = [],
+}: {
+  liveItems?: LiveArticleSummary[];
+} = {}) {
+  const allInternational: InternationalNewsItem[] = [
+    ...liveItems.map((item) => ({
+      id: item.id,
+      title: item.title,
+      summary: item.summary,
+      image: item.image,
+      imageAlt: item.imageAlt,
+      timeAgo: "সদ্য প্রকাশিত",
+      href: item.href,
+    })),
+    INTERNATIONAL_LEAD_STORY,
+    ...INTERNATIONAL_SIDE_STORIES,
+    ...INTERNATIONAL_BOTTOM_STORIES,
+  ];
+  const leadStory = allInternational[0];
+  const sideStories = allInternational.slice(1, 4);
+  const bottomStories = allInternational.slice(4, 7);
+
   return (
     <section
       id="international"
@@ -62,11 +85,11 @@ export default function InternationalSection() {
       {/* Top Row: Left Featured Story + Right 3 Horizontal (Image Left, Text Right) */}
       <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch lg:gap-0">
         <article className="flex h-full flex-col lg:col-span-6 lg:border-r lg:border-slate-200 lg:pr-6 dark:lg:border-slate-800">
-          <Link href={INTERNATIONAL_LEAD_STORY.href} className="group flex h-full flex-col">
+          <Link href={leadStory.href} className="group flex h-full flex-col">
             <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-200 dark:bg-slate-800 lg:aspect-auto lg:flex-1">
               <Image
-                src={INTERNATIONAL_LEAD_STORY.image}
-                alt={INTERNATIONAL_LEAD_STORY.imageAlt}
+                src={leadStory.image}
+                alt={leadStory.imageAlt}
                 fill
                 sizes="(max-width: 1024px) 100vw, 50vw"
                 className="object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"
@@ -74,13 +97,13 @@ export default function InternationalSection() {
             </div>
 
             <h3 className="mt-3.5 shrink-0 text-[22px] font-bold leading-[1.35] text-[#141715] transition-colors group-hover:text-brand-green dark:text-slate-100 dark:group-hover:text-emerald-400 sm:text-[24px] xl:text-[26px]">
-              {INTERNATIONAL_LEAD_STORY.title}
+              {leadStory.title}
             </h3>
           </Link>
         </article>
 
         <div className="flex flex-col justify-between divide-y divide-slate-200 dark:divide-slate-800 lg:col-span-6 lg:pl-6">
-          {INTERNATIONAL_SIDE_STORIES.map((item) => (
+          {sideStories.map((item) => (
             <SideHorizontalCard key={item.id} item={item} />
           ))}
         </div>
@@ -94,7 +117,7 @@ export default function InternationalSection() {
 
       {/* Bottom Row: 3 Equal Cards */}
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {INTERNATIONAL_BOTTOM_STORIES.map((item) => (
+        {bottomStories.map((item) => (
           <BottomCard key={item.id} item={item} />
         ))}
       </div>

@@ -4,18 +4,33 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { LATEST_NEWS, LEAD_STORY, MOST_READ_NEWS } from "@/data/leadNews";
+import type { LiveArticleSummary } from "@/lib/liveArticles";
 
 type TabKey = "latest" | "popular";
 
-const BN_DIGITS = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
-
-function toBengaliNumber(num: number): string {
-  return String(num).replace(/\d/g, (digit) => BN_DIGITS[Number(digit)]);
-}
-
-export default function LeadSection() {
+export default function LeadSection({
+  leadOverride,
+  liveLatest = [],
+}: {
+  leadOverride?: LiveArticleSummary;
+  liveLatest?: LiveArticleSummary[];
+} = {}) {
   const [activeTab, setActiveTab] = useState<TabKey>("latest");
-  const activeItems = activeTab === "latest" ? LATEST_NEWS : MOST_READ_NEWS;
+  const heroStory = leadOverride ?? LEAD_STORY;
+  const mergedLatest =
+    liveLatest.length > 0
+      ? [
+          ...liveLatest.map((item) => ({
+            id: item.id,
+            title: item.title,
+            image: item.image,
+            imageAlt: item.imageAlt,
+            href: item.href,
+          })),
+          ...LATEST_NEWS,
+        ].slice(0, LATEST_NEWS.length)
+      : LATEST_NEWS;
+  const activeItems = activeTab === "latest" ? mergedLatest : MOST_READ_NEWS;
 
   return (
     <section
@@ -26,12 +41,12 @@ export default function LeadSection() {
         {/* Left Column: Hero Lead Story */}
         <article>
           <Link
-            href={LEAD_STORY.href}
+            href={heroStory.href}
             className="group relative block h-[300px] w-full overflow-hidden bg-slate-900 shadow-sm sm:h-[420px] lg:h-[520px] xl:h-[560px]"
           >
             <Image
-              src={LEAD_STORY.image}
-              alt={LEAD_STORY.imageAlt}
+              src={heroStory.image}
+              alt={heroStory.imageAlt}
               fill
               priority
               sizes="(max-width: 1024px) 100vw, 66vw"
@@ -47,7 +62,7 @@ export default function LeadSection() {
             {/* Headline Overlay */}
             <div className="absolute inset-x-0 bottom-0 px-5 pb-6 pt-10 sm:px-7 sm:pb-8 lg:px-8">
               <h1 className="text-[22px] font-bold leading-[1.3] text-white drop-shadow-md transition-colors duration-200 group-hover:text-emerald-200 sm:text-[28px] lg:text-[32px] xl:text-[36px]">
-                {LEAD_STORY.title}
+                {heroStory.title}
               </h1>
             </div>
 
@@ -94,22 +109,28 @@ export default function LeadSection() {
             </button>
           </div>
 
-          {/* Scrollable Numbered List */}
+          {/* Scrollable Thumbnail List */}
           <div
             role="tabpanel"
             className="lead-scrollbar flex-1 overflow-y-auto"
           >
             <ul className="divide-y divide-[#026B06]/15 dark:divide-white/10">
-              {activeItems.map((item, index) => (
+              {activeItems.map((item) => (
                 <li key={item.id}>
                   <Link
                     href={item.href}
-                    className="group flex items-start gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-[#E7F4E7] dark:hover:bg-white/5"
+                    className="group flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-[#E7F4E7] dark:hover:bg-white/5"
                   >
-                    <span className="mt-0.5 w-6 shrink-0 text-center text-[22px] font-bold leading-none text-brand-red">
-                      {toBengaliNumber(index + 1)}
-                    </span>
-                    <span className="text-[15px] font-semibold leading-[1.42] text-[#141715] transition-colors group-hover:text-brand-green dark:text-slate-100 dark:group-hover:text-emerald-400 xl:text-[15.5px]">
+                    <div className="relative aspect-[16/10] w-[78px] shrink-0 overflow-hidden bg-slate-200 dark:bg-slate-800">
+                      <Image
+                        src={item.image}
+                        alt={item.imageAlt}
+                        fill
+                        sizes="78px"
+                        className="object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                      />
+                    </div>
+                    <span className="line-clamp-2 min-w-0 flex-1 text-[14.5px] font-semibold leading-[1.38] text-[#141715] transition-colors group-hover:text-brand-green dark:text-slate-100 dark:group-hover:text-emerald-400 xl:text-[15px]">
                       {item.title}
                     </span>
                   </Link>

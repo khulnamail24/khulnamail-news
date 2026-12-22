@@ -6,6 +6,7 @@ import {
   LIFESTYLE_LEAD_STORY,
   LifestyleNewsItem,
 } from "@/data/lifestyleNews";
+import type { LiveArticleSummary } from "@/lib/liveArticles";
 
 function LifestyleCard({ item }: { item: LifestyleNewsItem }) {
   return (
@@ -28,9 +29,25 @@ function LifestyleCard({ item }: { item: LifestyleNewsItem }) {
   );
 }
 
-export default function LifestyleSection() {
-  const topRow = LIFESTYLE_GRID_STORIES.slice(0, 3);
-  const bottomRow = LIFESTYLE_GRID_STORIES.slice(3, 6);
+export default function LifestyleSection({
+  liveItems = [],
+}: {
+  liveItems?: LiveArticleSummary[];
+} = {}) {
+  const allLifestyle: LifestyleNewsItem[] = [
+    ...liveItems.map((item) => ({
+      id: item.id,
+      title: item.title,
+      image: item.image,
+      imageAlt: item.imageAlt,
+      href: item.href,
+    })),
+    LIFESTYLE_LEAD_STORY,
+    ...LIFESTYLE_GRID_STORIES,
+  ];
+  const leadStory = allLifestyle[0];
+  const topRow = allLifestyle.slice(1, 4);
+  const bottomRow = allLifestyle.slice(4, 7);
 
   return (
     <section
@@ -38,27 +55,27 @@ export default function LifestyleSection() {
       aria-label="জীবনযাপন"
       className="mx-auto w-full max-w-[1440px] px-4 pb-12 sm:px-6 lg:px-8"
     >
-      <SectionHeader title="জীবনযাপন" href="#lifestyle-all" />
+      <SectionHeader title="লাইফ স্টাইল" href="/#lifestyle" />
 
       {/* Main 2-Part Grid: Left Tall Portrait + Right 3x2 Cards */}
       <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
         {/* Left Portrait Lead Card */}
         <article className="flex flex-col lg:col-span-3">
           <Link
-            href={LIFESTYLE_LEAD_STORY.href}
+            href={leadStory.href}
             className="group flex h-full flex-col"
           >
             <div className="relative aspect-[3/4] w-full overflow-hidden bg-slate-200 dark:bg-slate-800 lg:aspect-auto lg:flex-1">
               <Image
-                src={LIFESTYLE_LEAD_STORY.image}
-                alt={LIFESTYLE_LEAD_STORY.imageAlt}
+                src={leadStory.image}
+                alt={leadStory.imageAlt}
                 fill
                 sizes="(max-width: 1024px) 100vw, 25vw"
                 className="object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"
               />
             </div>
             <h3 className="mt-2.5 shrink-0 text-[17px] font-bold leading-[1.38] text-[#141715] transition-colors group-hover:text-brand-green dark:text-slate-100 dark:group-hover:text-emerald-400 xl:text-[18px]">
-              {LIFESTYLE_LEAD_STORY.title}
+              {leadStory.title}
             </h3>
           </Link>
         </article>

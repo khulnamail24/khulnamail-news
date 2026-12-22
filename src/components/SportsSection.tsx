@@ -7,6 +7,7 @@ import {
   SPORTS_LEAD_STORY,
   SportsNewsItem,
 } from "@/data/sportsNews";
+import type { LiveArticleSummary } from "@/lib/liveArticles";
 
 function SportsCard({
   item,
@@ -45,26 +46,46 @@ function SportsCard({
   );
 }
 
-export default function SportsSection() {
+export default function SportsSection({
+  liveItems = [],
+}: {
+  liveItems?: LiveArticleSummary[];
+} = {}) {
+  const allSports: SportsNewsItem[] = [
+    ...liveItems.map((item) => ({
+      id: item.id,
+      title: item.title,
+      image: item.image,
+      imageAlt: item.imageAlt,
+      href: item.href,
+    })),
+    SPORTS_LEAD_STORY,
+    ...SPORTS_GRID_STORIES,
+    ...SPORTS_BOTTOM_STORIES,
+  ];
+  const leadStory = allSports[0];
+  const gridStories = allSports.slice(1, 5);
+  const bottomStories = allSports.slice(5, 10);
+
   return (
     <section
       id="sports"
       aria-label="স্পোর্টস"
       className="mx-auto w-full max-w-[1440px] px-4 pb-12 sm:px-6 lg:px-8"
     >
-      <SectionHeader title="স্পোর্টস" href="#sports-all" />
+      <SectionHeader title="মাঠে ময়দানে" href="/#sports" />
 
       {/* Top Bento Row: Big Overlay Lead (Left) + 2x2 Grid (Right) */}
       <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Left Big Lead Story */}
         <article className="lg:col-span-6">
           <Link
-            href={SPORTS_LEAD_STORY.href}
+            href={leadStory.href}
             className="group relative block h-[300px] w-full overflow-hidden bg-slate-900 sm:h-[380px] lg:h-full lg:min-h-[430px]"
           >
             <Image
-              src={SPORTS_LEAD_STORY.image}
-              alt={SPORTS_LEAD_STORY.imageAlt}
+              src={leadStory.image}
+              alt={leadStory.imageAlt}
               fill
               sizes="(max-width: 1024px) 100vw, 50vw"
               className="object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"
@@ -77,14 +98,14 @@ export default function SportsSection() {
             />
 
             <h3 className="absolute inset-x-0 bottom-0 p-5 text-[22px] font-bold leading-[1.35] text-white drop-shadow-md transition-colors group-hover:text-emerald-200 sm:p-6 sm:text-[26px] xl:text-[28px]">
-              {SPORTS_LEAD_STORY.title}
+              {leadStory.title}
             </h3>
           </Link>
         </article>
 
         {/* Right 2x2 Grid */}
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:col-span-6">
-          {SPORTS_GRID_STORIES.map((item) => (
+          {gridStories.map((item) => (
             <SportsCard key={item.id} item={item} />
           ))}
         </div>
@@ -92,7 +113,7 @@ export default function SportsSection() {
 
       {/* Bottom 5-Card Row */}
       <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-        {SPORTS_BOTTOM_STORIES.map((item) => (
+        {bottomStories.map((item) => (
           <SportsCard key={item.id} item={item} compact />
         ))}
       </div>

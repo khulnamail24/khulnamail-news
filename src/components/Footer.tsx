@@ -3,16 +3,18 @@ import Link from "next/link";
 import { SOCIAL_LINKS, SocialItem } from "@/data/navigation";
 
 const CATEGORY_LINKS = [
-  { label: "সর্বশেষ", href: "/#top" },
+  { label: "বাংলাদেশ", href: "/#bangladesh" },
   { label: "খুলনাঞ্চল", href: "/#khulna" },
-  { label: "অর্থনীতি", href: "/#economy" },
   { label: "আন্তর্জাতিক", href: "/#international" },
-  { label: "স্পোর্টস", href: "/#sports" },
-  { label: "জীবনযাপন", href: "/#lifestyle" },
-  { label: "ইসলামী জীবন", href: "/#islam" },
-  { label: "শর্টস", href: "/#shorts" },
-  { label: "ফটো", href: "/#photo-gallery" },
-  { label: "ভিডিও", href: "/#video" },
+  { label: "রাজনীতি", href: "/#politics" },
+  { label: "অর্থ ও বানিজ্য", href: "/#economy" },
+  { label: "মাঠে ময়দানে", href: "/#sports" },
+  { label: "বিনোদন", href: "/#entertainment" },
+  { label: "শিক্ষা", href: "/#education" },
+  { label: "ইসলাম ও জীবন", href: "/#islam" },
+  { label: "স্বাস্থ্য", href: "/#health" },
+  { label: "মতামত", href: "/#opinion" },
+  { label: "ফটো ও ভিডিও", href: "/#photo-gallery" },
 ];
 
 const KHULNA_DISTRICT_LINKS = [

@@ -1,16 +1,11 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { LATEST_NEWS, MOST_READ_NEWS } from "@/data/leadNews";
 
 type TabKey = "latest" | "popular";
-
-const BN_DIGITS = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
-
-function toBengaliNumber(num: number): string {
-  return String(num).replace(/\d/g, (digit) => BN_DIGITS[Number(digit)]);
-}
 
 export default function SidebarNewsTabs() {
   const [activeTab, setActiveTab] = useState<TabKey>("latest");
@@ -54,18 +49,24 @@ export default function SidebarNewsTabs() {
         </button>
       </div>
 
-      {/* News List */}
+      {/* Thumbnail News List */}
       <ul className="divide-y divide-[#026B06]/15 dark:divide-white/10">
-        {activeItems.map((item, index) => (
+        {activeItems.map((item) => (
           <li key={item.id}>
             <Link
               href={item.href}
-              className="group flex items-start gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-[#E7F4E7] dark:hover:bg-white/5"
+              className="group flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-[#E7F4E7] dark:hover:bg-white/5"
             >
-              <span className="mt-0.5 w-6 shrink-0 text-center text-[22px] font-bold leading-none text-brand-red">
-                {toBengaliNumber(index + 1)}
-              </span>
-              <span className="text-[15px] font-semibold leading-[1.42] text-[#141715] transition-colors group-hover:text-brand-green dark:text-slate-100 dark:group-hover:text-emerald-400">
+              <div className="relative aspect-[16/10] w-[78px] shrink-0 overflow-hidden bg-slate-200 dark:bg-slate-800">
+                <Image
+                  src={item.image}
+                  alt={item.imageAlt}
+                  fill
+                  sizes="78px"
+                  className="object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                />
+              </div>
+              <span className="line-clamp-2 min-w-0 flex-1 text-[14.5px] font-semibold leading-[1.38] text-[#141715] transition-colors group-hover:text-brand-green dark:text-slate-100 dark:group-hover:text-emerald-400">
                 {item.title}
               </span>
             </Link>

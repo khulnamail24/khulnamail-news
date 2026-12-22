@@ -1,0 +1,263 @@
+import { revalidatePath } from "next/cache";
+import { NextResponse } from "next/server";
+import { isAdminAuthenticated } from "@/lib/adminAuth";
+import { connectToDatabase } from "@/lib/mongodb";
+import { Article } from "@/models/Article";
+
+interface ArticleCreatePayload {
+  slug?: string;
+  title?: string;
+  category?: string;
+  categoryHref?: string;
+  district?: string | null;
+  section?: string;
+  image?: string;
+  imageFileId?: string | null;
+  imageAlt?: string;
+  caption?: string;
+  reporter?: string;
+  publishedAt?: string;
+  paragraphs?: string[];
+  quote?: string | null;
+  tags?: string[];
+  isPublished?: boolean;
+}
+
+const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
+
+function buildSlug(input: string): string {
+  const cleaned = input
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\u0980-\u09ff]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return cleaned || `news-${Date.now()}`;
+}
+
+async function ensureUniqueSlug(baseSlug: string): Promise<string> {
+  const exists = await Article.exists({ slug: baseSlug });
+  if (!exists) return baseSlug;
+
+  const suffix = Date.now().toString(36).slice(-4);
+  const candidate = `${baseSlug}-${suffix}`;
+  const candidateExists = await Article.exists({ slug: candidate });
+  if (!candidateExists) return candidate;
+
+  return `${baseSlug}-${Date.now().toString(36)}`;
+}
+
+export async function GET(request: Request) {
+  try {
+    await connectToDatabase();
+
+    const { searchParams } = new URL(request.url);
+    const category = searchParams.get("category")?.trim();
+    const district = searchParams.get("district")?.trim();
+    const section = searchParams.get("section")?.trim();
+    const statusParam = searchParams.get("status")?.trim();
+    const q = searchParams.get("q")?.trim();
+    const limitParam = Number(searchParams.get("limit") ?? "20");
+    const limit = Number.isFinite(limitParam)
+      ? Math.max(1, Math.min(100, limitParam))
+      : 20;
+
+    const authed = await isAdminAuthenticated(request);
+    const filter: Record<string, unknown> = {};
+
+    if (authed && statusParam === "all") {
+      // show both published and drafts
+    } else if (authed && statusParam === "draft") {
+      filter.isPublished = false;
+    } else {
+      filter.isPublished = true;
+    }
+
+    if (category) filter.category = category;
+    if (district) filter.district = district;
+    if (section) filter.section = section;
+    if (q) {
+      const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const regex = { $regex: escaped, $options: "i" };
+      filter.$or = [
+        { title: regex },
+        { category: regex },
+        { district: regex },
+        { tags: regex },
+      ];
+    }
+
+    const articles = await Article.find(filter)
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .lean();
+
+    if (
+      authed &&
+      (statusParam === "all" ||
+        statusParam === "draft" ||
+        statusParam === "published")
+    ) {
+      const [total, published, draft] = await Promise.all([
+        Article.countDocuments({}),
+        Article.countDocuments({ isPublished: true }),
+        Article.countDocuments({ isPublished: false }),
+      ]);
+      return NextResponse.json(
+        {
+          count: articles.length,
+          counts: { total, published, draft },
+          articles,
+        },
+        { headers: NO_STORE_HEADERS }
+      );
+    }
+
+    return NextResponse.json(
+      { count: articles.length, articles },
+      { headers: NO_STORE_HEADERS }
+    );
+  } catch (error) {
+    return NextResponse.json(
+      {
+        error:
+          error instanceof Error ? error.message : "সংবাদ তালিকা আনতে সমস্যা হয়েছে।",
+      },
+      { status: 500, headers: NO_STORE_HEADERS }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  const authed = await isAdminAuthenticated(request);
+  if (!authed) {
+    return NextResponse.json(
+      { error: "অনুমোদন প্রয়োজন। অনুগ্রহ করে অ্যাডমিন প্যানেলে লগইন করুন।" },
+      { status: 401, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  try {
+    await connectToDatabase();
+
+    const body = (await request.json()) as ArticleCreatePayload;
+
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const category =
+      typeof body.category === "string" ? body.category.trim() : "";
+    const image = typeof body.image === "string" ? body.image.trim() : "";
+
+    if (!title || !category || !image) {
+      return NextResponse.json(
+        { error: "শিরোনাম, বিভাগ এবং ফিচার্ড ইমেজ অবশ্যই দিতে হবে।" },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const paragraphs = Array.isArray(body.paragraphs)
+      ? body.paragraphs
+          .map((p) => (typeof p === "string" ? p.trim() : ""))
+          .filter(Boolean)
+      : [];
+
+    if (paragraphs.length === 0) {
+      return NextResponse.json(
+        { error: "কমপক্ষে একটি অনুচ্ছেদ (paragraph) দিতে হবে।" },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const baseSlug =
+      typeof body.slug === "string" && body.slug.trim()
+        ? buildSlug(body.slug)
+        : buildSlug(title);
+    const slug = await ensureUniqueSlug(baseSlug);
+
+    const district =
+      typeof body.district === "string" && body.district.trim()
+        ? body.district.trim()
+        : undefined;
+    const imageFileId =
+      typeof body.imageFileId === "string" && body.imageFileId.trim()
+        ? body.imageFileId.trim()
+        : undefined;
+    const quote =
+      typeof body.quote === "string" && body.quote.trim()
+        ? body.quote.trim()
+        : undefined;
+    const tags = Array.isArray(body.tags)
+      ? body.tags
+          .map((t) => (typeof t === "string" ? t.trim() : ""))
+          .filter(Boolean)
+      : [category];
+
+    const article = await Article.create({
+      slug,
+      title,
+      category,
+      categoryHref:
+        typeof body.categoryHref === "string" && body.categoryHref.trim()
+          ? body.categoryHref.trim()
+          : "/#top",
+      district,
+      section:
+        typeof body.section === "string" && body.section.trim()
+          ? body.section.trim()
+          : "general",
+      image,
+      imageFileId,
+      imageAlt:
+        typeof body.imageAlt === "string" && body.imageAlt.trim()
+          ? body.imageAlt.trim()
+          : title,
+      caption:
+        typeof body.caption === "string" && body.caption.trim()
+          ? body.caption.trim()
+          : "ছবি: খুলনা মেইল",
+      reporter:
+        typeof body.reporter === "string" && body.reporter.trim()
+          ? body.reporter.trim()
+          : "নিজস্ব প্রতিবেদক, খুলনা",
+      publishedAt:
+        typeof body.publishedAt === "string" && body.publishedAt.trim()
+          ? body.publishedAt.trim()
+          : new Date().toISOString(),
+      paragraphs,
+      quote,
+      tags: tags.length > 0 ? tags : [category],
+      isPublished:
+        typeof body.isPublished === "boolean" ? body.isPublished : true,
+    });
+
+    try {
+      revalidatePath("/");
+    } catch {
+      // Ignore revalidation errors outside Next.js request context
+    }
+
+    return NextResponse.json(
+      { article },
+      { status: 201, headers: NO_STORE_HEADERS }
+    );
+  } catch (error) {
+    const isDuplicate =
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error as { code?: number }).code === 11000;
+
+    if (isDuplicate) {
+      return NextResponse.json(
+        { error: "এই slug-এর সংবাদটি ইতিমধ্যেই রয়েছে।" },
+        { status: 409, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    return NextResponse.json(
+      {
+        error:
+          error instanceof Error ? error.message : "সংবাদ সংরক্ষণ করতে সমস্যা হয়েছে।",
+      },
+      { status: 500, headers: NO_STORE_HEADERS }
+    );
+  }
+}

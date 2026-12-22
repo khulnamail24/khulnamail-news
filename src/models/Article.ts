@@ -1,0 +1,115 @@
+import mongoose, { Model, Schema } from "mongoose";
+
+export interface IArticle {
+  slug: string;
+  title: string;
+  category: string;
+  categoryHref: string;
+  district?: string;
+  section: string;
+  image: string;
+  imageFileId?: string;
+  imageAlt: string;
+  caption: string;
+  reporter: string;
+  publishedAt: string;
+  paragraphs: string[];
+  quote?: string;
+  tags: string[];
+  views: number;
+  isPublished: boolean;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+const ArticleSchema = new Schema<IArticle>(
+  {
+    slug: {
+      type: String,
+      required: true,
+      unique: true,
+      trim: true,
+      index: true,
+    },
+    title: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    category: {
+      type: String,
+      required: true,
+      trim: true,
+      index: true,
+    },
+    categoryHref: {
+      type: String,
+      required: true,
+      default: "/#top",
+    },
+    district: {
+      type: String,
+      trim: true,
+      index: true,
+    },
+    section: {
+      type: String,
+      required: true,
+      default: "general",
+      index: true,
+    },
+    image: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    imageFileId: {
+      type: String,
+      trim: true,
+    },
+    imageAlt: {
+      type: String,
+      required: true,
+      default: "খুলনা মেইল সংবাদ ছবি",
+    },
+    caption: {
+      type: String,
+      default: "ছবি: খুলনা মেইল",
+    },
+    reporter: {
+      type: String,
+      default: "নিজস্ব প্রতিবেদক, খুলনা",
+    },
+    publishedAt: {
+      type: String,
+      default: "",
+    },
+    paragraphs: {
+      type: [String],
+      required: true,
+      default: [],
+    },
+    quote: {
+      type: String,
+    },
+    tags: {
+      type: [String],
+      default: [],
+    },
+    views: {
+      type: Number,
+      default: 0,
+    },
+    isPublished: {
+      type: Boolean,
+      default: true,
+      index: true,
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+export const Article: Model<IArticle> =
+  mongoose.models.Article || mongoose.model<IArticle>("Article", ArticleSchema);

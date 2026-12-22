@@ -10,6 +10,7 @@ import {
   KhulnaDistrict,
   KhulnaNewsItem,
 } from "@/data/khulnaRegionNews";
+import type { LiveArticleSummary } from "@/lib/liveArticles";
 
 function RegionalCard({ item }: { item: KhulnaNewsItem }) {
   return (
@@ -36,14 +37,33 @@ function RegionalCard({ item }: { item: KhulnaNewsItem }) {
   );
 }
 
-export default function KhulnaRegionSection() {
+export default function KhulnaRegionSection({
+  liveItems = [],
+}: {
+  liveItems?: LiveArticleSummary[];
+} = {}) {
   const [selectedDistrict, setSelectedDistrict] =
     useState<KhulnaDistrict>("সব জেলা");
 
+  const mappedLive: KhulnaNewsItem[] = liveItems.map((item) => ({
+    id: item.id,
+    district: (KHULNA_DISTRICTS.includes(item.district as KhulnaDistrict) &&
+    item.district !== "সব জেলা"
+      ? item.district
+      : "খুলনা") as KhulnaNewsItem["district"],
+    title: item.title,
+    summary: item.summary,
+    image: item.image,
+    imageAlt: item.imageAlt,
+    timeAgo: "সদ্য প্রকাশিত",
+    href: item.href,
+  }));
+
+  const allItems = [...mappedLive, ...KHULNA_REGION_NEWS];
   const isAllView = selectedDistrict === "সব জেলা";
-  const featuredItem = KHULNA_REGION_NEWS[0];
-  const gridItems = KHULNA_REGION_NEWS.slice(1, 5);
-  const filteredItems = KHULNA_REGION_NEWS.filter(
+  const featuredItem = allItems[0];
+  const gridItems = allItems.slice(1, 5);
+  const filteredItems = allItems.filter(
     (item) => item.district === selectedDistrict
   );
 

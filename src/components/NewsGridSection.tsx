@@ -6,6 +6,7 @@ import {
   GridNewsItem,
   LEFT_COLUMN_NEWS,
 } from "@/data/featuredGridNews";
+import type { LiveArticleSummary } from "@/lib/liveArticles";
 
 function OuterVerticalCard({ item }: { item: GridNewsItem }) {
   return (
@@ -49,7 +50,25 @@ function CenterCompactCard({ item }: { item: GridNewsItem }) {
   );
 }
 
-export default function NewsGridSection() {
+export default function NewsGridSection({
+  liveFeatured = [],
+}: {
+  liveFeatured?: LiveArticleSummary[];
+} = {}) {
+  const combined: GridNewsItem[] = [
+    ...liveFeatured.map((item) => ({
+      id: item.id,
+      title: item.title,
+      image: item.image,
+      imageAlt: item.imageAlt,
+      href: item.href,
+    })),
+    ...LEFT_COLUMN_NEWS,
+    ...CENTER_COLUMN_NEWS,
+  ];
+  const leftItems = combined.slice(0, 3);
+  const centerItems = combined.slice(3, 9);
+
   return (
     <section
       aria-label="নির্বাচিত সংবাদ ও বিজ্ঞাপন"
@@ -59,14 +78,14 @@ export default function NewsGridSection() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[374px_minmax(0,1fr)_340px] lg:gap-0 xl:grid-cols-[374px_minmax(0,1fr)_360px]">
           {/* Left Column: 3 Cards with exact 354x201 image */}
           <div className="flex flex-col justify-between divide-y divide-slate-200 dark:divide-slate-800 lg:pr-5">
-            {LEFT_COLUMN_NEWS.map((item) => (
+            {leftItems.map((item) => (
               <OuterVerticalCard key={item.id} item={item} />
             ))}
           </div>
 
           {/* Center Column: 6 Compact Horizontal Cards */}
           <div className="flex flex-col justify-between divide-y divide-slate-200 dark:divide-slate-800 lg:border-x lg:border-slate-200 lg:px-5 dark:lg:border-slate-800">
-            {CENTER_COLUMN_NEWS.map((item) => (
+            {centerItems.map((item) => (
               <CenterCompactCard key={item.id} item={item} />
             ))}
           </div>

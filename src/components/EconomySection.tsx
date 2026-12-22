@@ -6,6 +6,7 @@ import {
   ECONOMY_LEAD_STORY,
   EconomyNewsItem,
 } from "@/data/economyNews";
+import type { LiveArticleSummary } from "@/lib/liveArticles";
 
 function EconomyCard({ item }: { item: EconomyNewsItem }) {
   return (
@@ -28,9 +29,27 @@ function EconomyCard({ item }: { item: EconomyNewsItem }) {
   );
 }
 
-export default function EconomySection() {
-  const topPair = ECONOMY_GRID_STORIES.slice(0, 2);
-  const bottomPair = ECONOMY_GRID_STORIES.slice(2, 4);
+export default function EconomySection({
+  liveItems = [],
+}: {
+  liveItems?: LiveArticleSummary[];
+} = {}) {
+  const allEconomy: EconomyNewsItem[] = [
+    ...liveItems.map((item) => ({
+      id: item.id,
+      title: item.title,
+      summary: item.summary,
+      image: item.image,
+      imageAlt: item.imageAlt,
+      timeAgo: "সদ্য প্রকাশিত",
+      href: item.href,
+    })),
+    ECONOMY_LEAD_STORY,
+    ...ECONOMY_GRID_STORIES,
+  ];
+  const leadStory = allEconomy[0];
+  const topPair = allEconomy.slice(1, 3);
+  const bottomPair = allEconomy.slice(3, 5);
 
   return (
     <section
@@ -38,17 +57,17 @@ export default function EconomySection() {
       aria-label="অর্থনীতি"
       className="mx-auto w-full max-w-[1440px] px-4 pb-12 sm:px-6 lg:px-8"
     >
-      <SectionHeader title="অর্থনীতি" href="#economy-all" />
+      <SectionHeader title="অর্থ ও বানিজ্য" href="/#economy" />
 
       {/* 2-Part Editorial Grid */}
       <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch lg:gap-0">
         {/* Left Featured Story */}
         <article className="flex h-full flex-col lg:col-span-5 lg:border-r lg:border-slate-200 lg:pr-6 dark:lg:border-slate-800">
-          <Link href={ECONOMY_LEAD_STORY.href} className="group flex h-full flex-col">
+          <Link href={leadStory.href} className="group flex h-full flex-col">
             <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-200 dark:bg-slate-800 lg:aspect-auto lg:flex-1">
               <Image
-                src={ECONOMY_LEAD_STORY.image}
-                alt={ECONOMY_LEAD_STORY.imageAlt}
+                src={leadStory.image}
+                alt={leadStory.imageAlt}
                 fill
                 sizes="(max-width: 1024px) 100vw, 42vw"
                 className="object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"
@@ -56,7 +75,7 @@ export default function EconomySection() {
             </div>
 
             <h3 className="mt-3.5 shrink-0 text-[22px] font-bold leading-[1.35] text-[#141715] transition-colors group-hover:text-brand-green dark:text-slate-100 dark:group-hover:text-emerald-400 xl:text-[25px]">
-              {ECONOMY_LEAD_STORY.title}
+              {leadStory.title}
             </h3>
           </Link>
         </article>

@@ -1,4 +1,16 @@
 import { ECONOMY_GRID_STORIES, ECONOMY_LEAD_STORY } from "@/data/economyNews";
+import {
+  BANGLADESH_NEWS,
+  CHITRA_BICHITRA_NEWS,
+  EDUCATION_NEWS,
+  ENTERTAINMENT_NEWS,
+  HEALTH_NEWS,
+  IT_NEWS,
+  LITERATURE_NEWS,
+  OPINION_ITEMS,
+  POLITICS_NEWS,
+  SOCIAL_MEDIA_NEWS,
+} from "@/data/extraCategoriesNews";
 import { CENTER_COLUMN_NEWS, LEFT_COLUMN_NEWS } from "@/data/featuredGridNews";
 import {
   INTERNATIONAL_BOTTOM_STORIES,
@@ -237,14 +249,14 @@ function createAllArticles(): ArticleDetail[] {
   );
 
   // 9. Latest & Most Read list items (ensure every sidebar link resolves cleanly)
-  LATEST_NEWS.forEach((item, index) => {
+  LATEST_NEWS.forEach((item) => {
     items.push({
       slug: item.id,
       title: item.title,
       category: "সর্বশেষ",
       categoryHref: "/#top",
-      image: DEFAULT_IMAGES[index % DEFAULT_IMAGES.length],
-      imageAlt: item.title,
+      image: item.image,
+      imageAlt: item.imageAlt,
       caption: `${item.title}। ফাইল ছবি: খুলনা মেইল`,
       reporter: "নিউজ ডেস্ক, খুলনা মেইল",
       publishedAt: PUBLISH_DATE,
@@ -253,19 +265,68 @@ function createAllArticles(): ArticleDetail[] {
     });
   });
 
-  MOST_READ_NEWS.forEach((item, index) => {
+  MOST_READ_NEWS.forEach((item) => {
     items.push({
       slug: item.id,
       title: item.title,
       category: "সর্বাধিক পঠিত",
       categoryHref: "/#top",
-      image: DEFAULT_IMAGES[(index + 3) % DEFAULT_IMAGES.length],
-      imageAlt: item.title,
+      image: item.image,
+      imageAlt: item.imageAlt,
       caption: `${item.title}। ফাইল ছবি: খুলনা মেইল`,
       reporter: "নিউজ ডেস্ক, খুলনা মেইল",
       publishedAt: PUBLISH_DATE,
       paragraphs: buildStandardParagraphs(item.title, "সর্বাধিক পঠিত"),
       tags: ["সর্বাধিক পঠিত", "বিশেষ প্রতিবেদন"],
+    });
+  });
+
+  // 10. Extra Navbar Categories
+  const categoryGroups = [
+    { list: BANGLADESH_NEWS, label: "বাংলাদেশ", href: "/#bangladesh", reporter: "নিজস্ব প্রতিবেদক, ঢাকা" },
+    { list: POLITICS_NEWS, label: "রাজনীতি", href: "/#politics", reporter: "রাজনৈতিক ডেস্ক" },
+    { list: ENTERTAINMENT_NEWS, label: "বিনোদন", href: "/#entertainment", reporter: "বিনোদন ডেস্ক" },
+    { list: EDUCATION_NEWS, label: "শিক্ষা", href: "/#education", reporter: "শিক্ষা ডেস্ক" },
+    { list: HEALTH_NEWS, label: "স্বাস্থ্য", href: "/#health", reporter: "স্বাস্থ্য ডেস্ক" },
+    { list: IT_NEWS, label: "আইটি", href: "/#it", reporter: "প্রযুক্তি ডেস্ক" },
+    { list: LITERATURE_NEWS, label: "সাহিত্য", href: "/#literature", reporter: "সাহিত্য ডেস্ক" },
+    { list: CHITRA_BICHITRA_NEWS, label: "চিত্র বিচিত্র", href: "/#chitra-bichitra", reporter: "ফিচার ডেস্ক" },
+    { list: SOCIAL_MEDIA_NEWS, label: "সোশ্যাল মিডিয়া", href: "/#social-media", reporter: "ডিজিটাল ডেস্ক" },
+  ];
+
+  categoryGroups.forEach((group) => {
+    group.list.forEach((item) => {
+      items.push({
+        slug: item.id,
+        title: item.title,
+        category: group.label,
+        categoryHref: group.href,
+        image: item.image,
+        imageAlt: item.imageAlt,
+        caption: `${item.imageAlt}। ছবি: সংগৃহীত`,
+        reporter: group.reporter,
+        publishedAt: PUBLISH_DATE,
+        paragraphs: buildStandardParagraphs(item.title, group.label),
+        tags: [group.label, "খুলনা মেইল", "সর্বশেষ"],
+      });
+    });
+  });
+
+  // 11. Opinion Columns
+  OPINION_ITEMS.forEach((item, index) => {
+    items.push({
+      slug: item.id,
+      title: item.title,
+      category: "মতামত",
+      categoryHref: "/#opinion",
+      image: DEFAULT_IMAGES[(index + 1) % DEFAULT_IMAGES.length],
+      imageAlt: item.title,
+      caption: `${item.title}। ফাইল ছবি: খুলনা মেইল`,
+      reporter: `${item.author} (${item.role})`,
+      publishedAt: PUBLISH_DATE,
+      paragraphs: buildStandardParagraphs(item.title, "মতামত"),
+      quote: "জনস্বার্থ ও দীর্ঘমেয়াদি পরিকল্পনা সামনে রেখেই প্রতিটি নীতিগত সিদ্ধান্ত নেওয়া উচিত।",
+      tags: ["মতামত", "কলাম", "বিশ্লেষণ"],
     });
   });
 

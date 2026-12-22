@@ -11,6 +11,7 @@ import {
   getArticleBySlug,
   getRelatedArticles,
 } from "@/data/allArticles";
+import { getLiveOrStaticArticle } from "@/lib/getArticle";
 
 export function generateStaticParams() {
   return getAllArticleSlugs().map((slug) => ({ slug }));
@@ -22,7 +23,8 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const article = getArticleBySlug(slug);
+  const staticArticle = getArticleBySlug(slug);
+  const article = staticArticle ?? (await getLiveOrStaticArticle(slug));
 
   if (!article) {
     return {
@@ -65,7 +67,7 @@ async function ArticleMainContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const article = getArticleBySlug(slug);
+  const article = await getLiveOrStaticArticle(slug);
 
   if (!article) {
     notFound();
@@ -148,7 +150,7 @@ async function RelatedNewsBlock({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const article = getArticleBySlug(slug);
+  const article = await getLiveOrStaticArticle(slug);
 
   if (!article) {
     return null;
