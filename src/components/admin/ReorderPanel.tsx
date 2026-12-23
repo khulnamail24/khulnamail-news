@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useMemo, useState } from "react";
-import { ADMIN_CATEGORIES } from "@/lib/adminConstants";
+import { ADMIN_CATEGORIES, type AdminCategoryOption } from "@/lib/adminConstants";
 
 export interface ReorderArticleItem {
   slug: string;
@@ -18,6 +18,7 @@ export interface ReorderArticleItem {
 
 interface ReorderPanelProps {
   articles: ReorderArticleItem[];
+  categories?: AdminCategoryOption[];
   onSaved: () => Promise<void>;
   onNotice: (type: "success" | "error", text: string) => void;
   onUnauthorized: () => void;
@@ -122,13 +123,16 @@ function moveItem(list: string[], fromIndex: number, toIndex: number): string[] 
 
 export default function ReorderPanel({
   articles,
+  categories,
   onSaved,
   onNotice,
   onUnauthorized,
 }: ReorderPanelProps) {
+  const categoryList =
+    categories && categories.length > 0 ? categories : ADMIN_CATEGORIES;
   const [mode, setMode] = useState<ReorderMode>("homepage");
   const [selectedCategory, setSelectedCategory] = useState<string>(
-    ADMIN_CATEGORIES[0].label
+    categoryList[0].label
   );
   const [searchPool, setSearchPool] = useState("");
   const [saving, setSaving] = useState(false);
@@ -249,7 +253,7 @@ export default function ReorderPanel({
     setMode("category");
     const currentCount = categoryCounts.get(selectedCategory) ?? 0;
     if (currentCount === 0) {
-      const firstPopulated = ADMIN_CATEGORIES.find(
+      const firstPopulated = categoryList.find(
         (cat) => (categoryCounts.get(cat.label) ?? 0) > 0
       );
       if (firstPopulated) {
@@ -435,7 +439,7 @@ export default function ReorderPanel({
             onChange={(e) => setSelectedCategory(e.target.value)}
             className="ml-auto border border-brand-green bg-white px-3 py-2 text-[14px] font-semibold text-[#1d2327] outline-none"
           >
-            {ADMIN_CATEGORIES.map((cat) => (
+            {categoryList.map((cat) => (
               <option key={cat.label} value={cat.label}>
                 {cat.label} ({toBengaliNumber(categoryCounts.get(cat.label) ?? 0)})
               </option>
@@ -447,7 +451,7 @@ export default function ReorderPanel({
       {/* Category Pills with Live Counts */}
       {mode === "category" && (
         <div className="flex flex-wrap gap-1.5">
-          {ADMIN_CATEGORIES.map((cat) => {
+          {categoryList.map((cat) => {
             const count = categoryCounts.get(cat.label) ?? 0;
             const active = selectedCategory === cat.label;
             return (

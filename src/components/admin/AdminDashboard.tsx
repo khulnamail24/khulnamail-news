@@ -13,6 +13,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import AdsManagerPanel from "@/components/admin/AdsManagerPanel";
+import CategoriesNavPanel from "@/components/admin/CategoriesNavPanel";
 import ClassicRichEditor, {
   type InlineMediaAsset,
 } from "@/components/admin/ClassicRichEditor";
@@ -21,6 +22,7 @@ import ReorderPanel from "@/components/admin/ReorderPanel";
 import UsersManagerPanel from "@/components/admin/UsersManagerPanel";
 import {
   ADMIN_CATEGORIES,
+  type AdminCategoryOption,
   ADMIN_KHULNA_DISTRICTS,
   ADMIN_SECTIONS,
   QUICK_TAGS,
@@ -39,6 +41,7 @@ type AdminView =
   | "dashboard"
   | "posts"
   | "editor"
+  | "categories"
   | "reorder"
   | "shorts"
   | "photos"
@@ -196,6 +199,10 @@ export default function AdminDashboard() {
   // Health state
   const [health, setHealth] = useState<HealthStatus | null>(null);
 
+  // Live categories (synced with /admin Categories & Navbar manager)
+  const [editorCategories, setEditorCategories] =
+    useState<AdminCategoryOption[]>(ADMIN_CATEGORIES);
+
   // Editor state
   const [form, setForm] = useState<EditorFormState>(EMPTY_FORM);
   const [editorKey, setEditorKey] = useState(1);
@@ -270,6 +277,29 @@ export default function AdminDashboard() {
     [categoryFilter, router, searchQuery, showNotice, statusFilter]
   );
 
+  const loadLiveCategories = useCallback(async () => {
+    try {
+      const res = await fetch("/api/categories?status=all", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        items?: Array<{
+          name: string;
+          href: string;
+          showInEditor: boolean;
+          isActive: boolean;
+        }>;
+      };
+      const mapped = (data.items ?? [])
+        .filter((i) => i.isActive && i.showInEditor !== false)
+        .map((i) => ({ label: i.name, href: i.href }));
+      if (mapped.length > 0) {
+        setEditorCategories(mapped);
+      }
+    } catch {
+      // Keep default fallback
+    }
+  }, []);
+
   const loadMedia = useCallback(async () => {
     setMediaLoading(true);
     try {
@@ -309,10 +339,11 @@ export default function AdminDashboard() {
     let active = true;
 
     async function loadInitialData() {
-      const [articlesRes, mediaRes, healthRes] = await Promise.allSettled([
+      const [articlesRes, mediaRes, healthRes, catsRes] = await Promise.allSettled([
         fetch("/api/articles?status=all&limit=250", { cache: "no-store" }),
         fetch("/api/media?limit=48", { cache: "no-store" }),
         fetch("/api/health", { cache: "no-store" }),
+        fetch("/api/categories?status=all", { cache: "no-store" }),
       ]);
 
       if (!active) return;
@@ -343,6 +374,23 @@ export default function AdminDashboard() {
         const healthData = (await healthRes.value.json()) as HealthStatus;
         setHealth(healthData);
       }
+
+      if (catsRes.status === "fulfilled" && catsRes.value.ok) {
+        const catsData = (await catsRes.value.json()) as {
+          items?: Array<{
+            name: string;
+            href: string;
+            showInEditor: boolean;
+            isActive: boolean;
+          }>;
+        };
+        const mapped = (catsData.items ?? [])
+          .filter((i) => i.isActive && i.showInEditor !== false)
+          .map((i) => ({ label: i.name, href: i.href }));
+        if (mapped.length > 0) {
+          setEditorCategories(mapped);
+        }
+      }
     }
 
     void loadInitialData();
@@ -361,7 +409,8 @@ export default function AdminDashboard() {
 
   function openEditPostEditor(article: AdminArticle) {
     const matchedCat =
-      ADMIN_CATEGORIES.find((c) => c.label === article.category) ??
+      editorCategories.find((c) => c.label === article.category) ??
+      editorCategories[0] ??
       ADMIN_CATEGORIES[0];
 
     const initialHtml = article.contentHtml?.trim()
@@ -775,6 +824,7 @@ export default function AdminDashboard() {
     { id: "dashboard", label: "ড্যাশবোর্ড", icon: "⌂" },
     { id: "posts", label: "সব সংবাদ", icon: "▤" },
     { id: "editor", label: "নতুন যোগ করুন", icon: "＋" },
+    { id: "categories", label: "ক্যাটাগরি ও নেভবার", icon: "☰" },
     { id: "reorder", label: "রিঅর্ডার", icon: "⇅" },
     { id: "shorts", label: "শর্টস", icon: "▶" },
     { id: "photos", label: "ফটো", icon: "⊞" },
@@ -1216,7 +1266,7 @@ export default function AdminDashboard() {
                     className="border border-[#8c8f94] bg-white px-2.5 py-1.5 text-[14px] text-[#1d2327] outline-none focus:border-brand-green"
                   >
                     <option value="">সব বিভাগ</option>
-                    {ADMIN_CATEGORIES.map((cat) => (
+                    {editorCategories.map((cat) => (
                       <option key={cat.label} value={cat.label}>
                         {cat.label}
                       </option>
@@ -1661,7 +1711,7 @@ export default function AdminDashboard() {
                       বিভাগ নির্বাচন
                     </div>
                     <div className="max-h-[240px] space-y-1.5 overflow-y-auto px-4 py-3 text-[14px]">
-                      {ADMIN_CATEGORIES.map((cat) => (
+                      {editorCategories.map((cat) => (
                         <label
                           key={cat.label}
                           className="flex cursor-pointer items-center gap-2 py-0.5 hover:text-brand-green"
@@ -1903,10 +1953,20 @@ export default function AdminDashboard() {
             </div>
           )}
 
+          {/* VIEW 3.4: CATEGORIES & NAVBAR MANAGER */}
+          {view === "categories" && (
+            <CategoriesNavPanel
+              onUpdated={loadLiveCategories}
+              onNotice={showNotice}
+              onUnauthorized={() => router.replace("/admin/login")}
+            />
+          )}
+
           {/* VIEW 3.5: REORDER (Lead & Position Ordering) */}
           {view === "reorder" && (
             <ReorderPanel
               articles={articles}
+              categories={editorCategories}
               onSaved={() => loadArticles({ status: "all", category: "", q: "" })}
               onNotice={showNotice}
               onUnauthorized={() => router.replace("/admin/login")}

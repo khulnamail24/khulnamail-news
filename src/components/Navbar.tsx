@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { NAV_ITEMS, SOCIAL_LINKS, SocialItem } from "@/data/navigation";
+import { NAV_ITEMS, SOCIAL_LINKS, type NavItem, SocialItem } from "@/data/navigation";
 
 interface SpeechRecognitionResultAlternative {
   transcript: string;
@@ -98,6 +98,7 @@ export default function Navbar() {
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [expandedDrawerItem, setExpandedDrawerItem] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [navItems, setNavItems] = useState<NavItem[]>(NAV_ITEMS);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [isListening, setIsListening] = useState<boolean>(false);
 
@@ -124,6 +125,56 @@ export default function Navbar() {
     }, 0);
 
     return () => window.clearTimeout(timer);
+  }, []);
+
+  // Fetch live navbar items managed from /admin (falls back seamlessly to NAV_ITEMS)
+  useEffect(() => {
+    let active = true;
+    async function loadLiveNav() {
+      try {
+        const res = await fetch("/api/categories", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          items?: Array<{
+            name: string;
+            href: string;
+            navPlacement: "main" | "more" | "none";
+            isActive: boolean;
+          }>;
+        };
+        if (!active || !Array.isArray(data.items) || data.items.length === 0) {
+          return;
+        }
+        const mainItems: NavItem[] = data.items
+          .filter((i) => i.isActive && i.navPlacement === "main")
+          .map((i) => ({ label: i.name, href: i.href }));
+        const moreChildren = data.items
+          .filter((i) => i.isActive && i.navPlacement === "more")
+          .map((i) => ({ label: i.name, href: i.href }));
+
+        const combined: NavItem[] =
+          moreChildren.length > 0
+            ? [
+                ...mainItems,
+                {
+                  label: "আরও",
+                  href: moreChildren[0].href || "/#photo-gallery",
+                  children: moreChildren,
+                },
+              ]
+            : mainItems;
+
+        if (combined.length > 0) {
+          setNavItems(combined);
+        }
+      } catch {
+        // Keep static NAV_ITEMS fallback on network error
+      }
+    }
+    void loadLiveNav();
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Close popovers and drawer on Escape or outside click
@@ -543,7 +594,7 @@ export default function Navbar() {
                 </Link>
               </li>
 
-              {NAV_ITEMS.map((item) => {
+              {navItems.map((item) => {
                 const hasChildren = Boolean(item.children?.length);
                 const isOpen = openDropdown === item.label;
 
@@ -700,7 +751,7 @@ export default function Navbar() {
                   </Link>
                 </li>
 
-                {NAV_ITEMS.map((item) => {
+                {navItems.map((item) => {
                   const hasChildren = Boolean(item.children?.length);
                   const isExpanded = expandedDrawerItem === item.label;
 
