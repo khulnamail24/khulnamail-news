@@ -68,7 +68,7 @@ function FooterSocialIcon({ id }: { id: SocialItem["id"] }) {
 
 export default function Footer() {
   return (
-    <footer className="mt-auto w-full">
+    <footer className="mt-auto w-full pb-[42px]">
       {/* Top Dual-Color Brand Stripe */}
       <div
         className="h-1 w-full bg-[linear-gradient(90deg,#DC0000_0%,#C80000_44%,#026B06_56%,#035B07_100%)]"

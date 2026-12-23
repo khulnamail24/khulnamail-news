@@ -242,3 +242,31 @@ body {
   background-color: #1a1f29;
   color: #cbd5e1;
 }
+
+/* Dhaka Mail-style fixed bottom breaking news ticker (শিরোনাম) */
+@keyframes km-ticker-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.km-ticker-track {
+  display: flex;
+  width: max-content;
+  animation: km-ticker-marquee 55s linear infinite;
+  will-change: transform;
+}
+
+.km-ticker-wrap:hover .km-ticker-track,
+.km-ticker-wrap:focus-within .km-ticker-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .km-ticker-track {
+    animation: none;
+  }
+}

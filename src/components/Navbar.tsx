@@ -774,7 +774,7 @@ export default function Navbar() {
       {statusNotice && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-50 max-w-sm rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 shadow-lg dark:border-slate-700 dark:bg-[#1e2430] dark:text-slate-100"
+          className="fixed bottom-14 right-5 z-50 max-w-sm rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 shadow-lg dark:border-slate-700 dark:bg-[#1e2430] dark:text-slate-100"
         >
           {statusNotice}
         </div>
