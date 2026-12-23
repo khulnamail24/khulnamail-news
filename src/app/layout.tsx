@@ -18,7 +18,14 @@ export const metadata: Metadata = {
   title: "খুলনা মেইল | Khulna Mail",
   description: "খুলনা মেইল — সত্য ও বস্তুনিষ্ঠ সংবাদের নির্ভরযোগ্য ঠিকানা।",
   icons: {
-    icon: "/logo.png",
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+      { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
+    ],
+    apple: [
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
   },
 };
 
