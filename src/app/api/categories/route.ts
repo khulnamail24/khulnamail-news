@@ -40,7 +40,6 @@ let hasCheckedDuplicates = false;
 
 async function removeDuplicateSlugDocs() {
   if (hasCheckedDuplicates) return;
-  hasCheckedDuplicates = true;
 
   const docs = await CategoryNav.find(
     {},
@@ -50,23 +49,23 @@ async function removeDuplicateSlugDocs() {
     .lean();
 
   const seenSlugs = new Set<string>();
-  const seenNameHref = new Set<string>();
+  const seenNames = new Set<string>();
   const duplicateIds: mongoose.Types.ObjectId[] = [];
 
   for (const doc of docs) {
     const slugKey = (doc.slug || "").trim();
-    const nameHrefKey = `${(doc.name || "").trim()}::${(doc.href || "").trim()}`;
+    const nameKey = (doc.name || "").trim();
 
     if (
       (slugKey && seenSlugs.has(slugKey)) ||
-      (doc.name?.trim() && seenNameHref.has(nameHrefKey))
+      (nameKey && seenNames.has(nameKey))
     ) {
       duplicateIds.push(doc._id as mongoose.Types.ObjectId);
       continue;
     }
 
     if (slugKey) seenSlugs.add(slugKey);
-    if (doc.name?.trim()) seenNameHref.add(nameHrefKey);
+    if (nameKey) seenNames.add(nameKey);
   }
 
   if (duplicateIds.length > 0) {
@@ -76,6 +75,7 @@ async function removeDuplicateSlugDocs() {
   await CategoryNav.syncIndexes().catch(() => {
     // Ignore index sync errors during transient startup races
   });
+  hasCheckedDuplicates = true;
 }
 
 async function ensureDefaultCategoriesSeeded() {

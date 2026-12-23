@@ -128,8 +128,19 @@ export default function ReorderPanel({
   onNotice,
   onUnauthorized,
 }: ReorderPanelProps) {
-  const categoryList =
-    categories && categories.length > 0 ? categories : ADMIN_CATEGORIES;
+  const categoryList = useMemo(() => {
+    const source =
+      categories && categories.length > 0 ? categories : ADMIN_CATEGORIES;
+    const seen = new Set<string>();
+    const unique: AdminCategoryOption[] = [];
+    for (const cat of source) {
+      const label = cat.label.trim();
+      if (!label || seen.has(label)) continue;
+      seen.add(label);
+      unique.push({ ...cat, label });
+    }
+    return unique.length > 0 ? unique : ADMIN_CATEGORIES;
+  }, [categories]);
   const [mode, setMode] = useState<ReorderMode>("homepage");
   const [selectedCategory, setSelectedCategory] = useState<string>(
     categoryList[0].label
@@ -439,8 +450,8 @@ export default function ReorderPanel({
             onChange={(e) => setSelectedCategory(e.target.value)}
             className="ml-auto border border-brand-green bg-white px-3 py-2 text-[14px] font-semibold text-[#1d2327] outline-none"
           >
-            {categoryList.map((cat) => (
-              <option key={cat.label} value={cat.label}>
+            {categoryList.map((cat, idx) => (
+              <option key={`${cat.label}-${idx}`} value={cat.label}>
                 {cat.label} ({toBengaliNumber(categoryCounts.get(cat.label) ?? 0)})
               </option>
             ))}
@@ -451,12 +462,12 @@ export default function ReorderPanel({
       {/* Category Pills with Live Counts */}
       {mode === "category" && (
         <div className="flex flex-wrap gap-1.5">
-          {categoryList.map((cat) => {
+          {categoryList.map((cat, idx) => {
             const count = categoryCounts.get(cat.label) ?? 0;
             const active = selectedCategory === cat.label;
             return (
               <button
-                key={cat.label}
+                key={`${cat.label}-${idx}`}
                 type="button"
                 onClick={() => setSelectedCategory(cat.label)}
                 className={`cursor-pointer border px-2.5 py-1 text-[12.5px] font-semibold transition ${

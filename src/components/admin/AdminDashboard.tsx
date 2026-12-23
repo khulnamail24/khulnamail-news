@@ -7,6 +7,7 @@ import { signOut, useSession } from "next-auth/react";
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type DragEvent,
@@ -26,7 +27,6 @@ import {
   ADMIN_KHULNA_DISTRICTS,
   ADMIN_SECTIONS,
   QUICK_TAGS,
-  REPORTER_PRESETS,
   formatBytes,
   formatDateShort,
   slugifyHeadline,
@@ -124,6 +124,58 @@ interface EditorFormState {
   isPublished: boolean;
 }
 
+const LAST_REPORTER_KEY = "khulnamail-last-reporter";
+const SAVED_REPORTERS_KEY = "khulnamail-saved-reporters";
+
+function readLastReporter(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.localStorage.getItem(LAST_REPORTER_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function writeLastReporter(value: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(LAST_REPORTER_KEY, value);
+  } catch {
+    // Ignore storage quota or privacy restrictions
+  }
+}
+
+function readSavedReporterHistory(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(SAVED_REPORTERS_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is string => typeof item === "string")
+      .map((item) => item.trim())
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+function addSavedReporterHistory(value: string): string[] {
+  const trimmed = value.trim();
+  const current = readSavedReporterHistory();
+  if (!trimmed) return current;
+  const next = [trimmed, ...current.filter((item) => item !== trimmed)].slice(0, 25);
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(SAVED_REPORTERS_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  return next;
+}
+
 const EMPTY_FORM: EditorFormState = {
   originalSlug: null,
   title: "",
@@ -132,7 +184,7 @@ const EMPTY_FORM: EditorFormState = {
   body: "",
   contentHtml: "",
   quote: "",
-  reporter: "নিজস্ব প্রতিবেদক, খুলনা",
+  reporter: "",
   category: ADMIN_CATEGORIES[0].label,
   categoryHref: ADMIN_CATEGORIES[0].href,
   district: ADMIN_KHULNA_DISTRICTS[0],
@@ -147,6 +199,26 @@ const EMPTY_FORM: EditorFormState = {
 function toBengaliNumber(num: number): string {
   const digits = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
   return String(num).replace(/\d/g, (d) => digits[Number(d)] ?? d);
+}
+
+function mapUniqueEditorCategories(
+  items?: Array<{
+    name?: string;
+    href?: string;
+    showInEditor?: boolean;
+    isActive?: boolean;
+  }>
+): AdminCategoryOption[] {
+  const seen = new Set<string>();
+  const result: AdminCategoryOption[] = [];
+  for (const item of items ?? []) {
+    if (!item.isActive || item.showInEditor === false) continue;
+    const label = (item.name ?? "").trim();
+    if (!label || seen.has(label)) continue;
+    seen.add(label);
+    result.push({ label, href: item.href ?? "" });
+  }
+  return result;
 }
 
 export default function AdminDashboard() {
@@ -205,6 +277,7 @@ export default function AdminDashboard() {
 
   // Editor state
   const [form, setForm] = useState<EditorFormState>(EMPTY_FORM);
+  const [savedReporters, setSavedReporters] = useState<string[]>([]);
   const [editorKey, setEditorKey] = useState(1);
   const [tagInput, setTagInput] = useState("");
   const [saving, setSaving] = useState(false);
@@ -229,6 +302,37 @@ export default function AdminDashboard() {
     const timer = setTimeout(() => setNotice(null), 5000);
     return () => clearTimeout(timer);
   }, [notice]);
+
+  // Restore user's last typed author title & saved history from localStorage
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSavedReporters(readSavedReporterHistory());
+      const last = readLastReporter();
+      if (last) {
+        setForm((prev) =>
+          !prev.originalSlug && !prev.reporter
+            ? { ...prev, reporter: last }
+            : prev
+        );
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const authorSuggestions = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const candidate of [
+      ...savedReporters,
+      ...articles.map((item) => item.reporter ?? ""),
+    ]) {
+      const trimmed = candidate.trim();
+      if (!trimmed || seen.has(trimmed)) continue;
+      seen.add(trimmed);
+      list.push(trimmed);
+    }
+    return list;
+  }, [articles, savedReporters]);
 
   const loadArticles = useCallback(
     async (opts?: {
@@ -289,9 +393,7 @@ export default function AdminDashboard() {
           isActive: boolean;
         }>;
       };
-      const mapped = (data.items ?? [])
-        .filter((i) => i.isActive && i.showInEditor !== false)
-        .map((i) => ({ label: i.name, href: i.href }));
+      const mapped = mapUniqueEditorCategories(data.items);
       if (mapped.length > 0) {
         setEditorCategories(mapped);
       }
@@ -384,9 +486,7 @@ export default function AdminDashboard() {
             isActive: boolean;
           }>;
         };
-        const mapped = (catsData.items ?? [])
-          .filter((i) => i.isActive && i.showInEditor !== false)
-          .map((i) => ({ label: i.name, href: i.href }));
+        const mapped = mapUniqueEditorCategories(catsData.items);
         if (mapped.length > 0) {
           setEditorCategories(mapped);
         }
@@ -400,7 +500,7 @@ export default function AdminDashboard() {
   }, [router, status]);
 
   function openNewPostEditor() {
-    setForm(EMPTY_FORM);
+    setForm({ ...EMPTY_FORM, reporter: readLastReporter() });
     setEditorKey((prev) => prev + 1);
     setTagInput("");
     setView("editor");
@@ -425,7 +525,7 @@ export default function AdminDashboard() {
       body: (article.paragraphs ?? []).join("\n\n"),
       contentHtml: initialHtml,
       quote: article.quote ?? "",
-      reporter: article.reporter || "নিজস্ব প্রতিবেদক, খুলনা",
+      reporter: article.reporter ?? "",
       category: matchedCat.label,
       categoryHref: article.categoryHref || matchedCat.href,
       district: article.district || ADMIN_KHULNA_DISTRICTS[0],
@@ -671,11 +771,18 @@ export default function AdminDashboard() {
         return;
       }
 
+      const trimmedReporter = form.reporter.trim();
+      if (trimmedReporter) {
+        writeLastReporter(trimmedReporter);
+        setSavedReporters(addSavedReporterHistory(trimmedReporter));
+      }
+
       setForm((prev) => ({
         ...prev,
         originalSlug: data.article!.slug,
         slug: data.article!.slug,
         slugEditedManually: true,
+        reporter: data.article!.reporter ?? prev.reporter,
         isPublished: data.article!.isPublished,
       }));
 
@@ -1266,8 +1373,8 @@ export default function AdminDashboard() {
                     className="border border-[#8c8f94] bg-white px-2.5 py-1.5 text-[14px] text-[#1d2327] outline-none focus:border-brand-green"
                   >
                     <option value="">সব বিভাগ</option>
-                    {editorCategories.map((cat) => (
-                      <option key={cat.label} value={cat.label}>
+                    {editorCategories.map((cat, idx) => (
+                      <option key={`${cat.label}-${idx}`} value={cat.label}>
                         {cat.label}
                       </option>
                     ))}
@@ -1669,38 +1776,27 @@ export default function AdminDashboard() {
                         </label>
                         <input
                           id="news-author-title"
+                          name="news_author_title"
+                          list="saved-news-author-titles"
+                          autoComplete="on"
                           type="text"
                           value={form.reporter}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            writeLastReporter(val);
                             setForm((prev) => ({
                               ...prev,
-                              reporter: e.target.value,
-                            }))
-                          }
+                              reporter: val,
+                            }));
+                          }}
                           placeholder="যেমন: নিজস্ব প্রতিবেদক, ঢাকা / নিজস্ব প্রতিবেদক, খুলনা"
                           className="w-full border border-[#8c8f94] bg-white px-3 py-2 text-[14px] text-[#1d2327] outline-none focus:border-brand-green focus:ring-1 focus:ring-brand-green"
                         />
-                        <div className="flex flex-wrap gap-1.5">
-                          {REPORTER_PRESETS.map((preset) => (
-                            <button
-                              key={preset}
-                              type="button"
-                              onClick={() =>
-                                setForm((prev) => ({
-                                  ...prev,
-                                  reporter: preset,
-                                }))
-                              }
-                              className={`cursor-pointer border px-2 py-0.5 text-[11.5px] font-semibold transition ${
-                                form.reporter === preset
-                                  ? "border-brand-green bg-brand-green text-white"
-                                  : "border-[#c3c4c7] bg-[#f6f7f7] text-[#3c434a] hover:border-brand-green"
-                              }`}
-                            >
-                              {preset}
-                            </button>
+                        <datalist id="saved-news-author-titles">
+                          {authorSuggestions.map((name, idx) => (
+                            <option key={`${name}-${idx}`} value={name} />
                           ))}
-                        </div>
+                        </datalist>
                       </div>
                     )}
                   </div>
@@ -1711,9 +1807,9 @@ export default function AdminDashboard() {
                       বিভাগ নির্বাচন
                     </div>
                     <div className="max-h-[240px] space-y-1.5 overflow-y-auto px-4 py-3 text-[14px]">
-                      {editorCategories.map((cat) => (
+                      {editorCategories.map((cat, idx) => (
                         <label
-                          key={cat.label}
+                          key={`${cat.label}-${idx}`}
                           className="flex cursor-pointer items-center gap-2 py-0.5 hover:text-brand-green"
                         >
                           <input
@@ -1910,9 +2006,9 @@ export default function AdminDashboard() {
 
                       {form.tags.length > 0 && (
                         <div className="flex flex-wrap gap-1.5">
-                          {form.tags.map((tag) => (
+                          {form.tags.map((tag, idx) => (
                             <span
-                              key={tag}
+                              key={`${tag}-${idx}`}
                               className="inline-flex items-center gap-1.5 bg-emerald-50 border border-brand-green/40 px-2 py-0.5 text-[12.5px] font-semibold text-brand-green-deep"
                             >
                               {tag}

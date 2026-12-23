@@ -12,6 +12,8 @@ export interface OpinionItem {
   author: string;
   role: string;
   initials: string;
+  image: string;
+  imageAlt: string;
   href: string;
 }
 
@@ -84,6 +86,8 @@ export const OPINION_ITEMS: OpinionItem[] = [
     author: "ড. মাহমুদ হাসান",
     role: "অর্থনীতি বিশ্লেষক",
     initials: "ম",
+    image: "/images/news-1.jpg",
+    imageAlt: "খুলনা ও দক্ষিণাঞ্চলের উন্নয়ন",
     href: "/news/op-1",
   },
   {
@@ -92,6 +96,8 @@ export const OPINION_ITEMS: OpinionItem[] = [
     author: "সাবিনা ইয়াসমিন",
     role: "পরিবেশ গবেষক",
     initials: "স",
+    image: "/images/news-4.jpg",
+    imageAlt: "সুন্দরবন ও বাংলাদেশের প্রকৃতি",
     href: "/news/op-2",
   },
   {
@@ -100,6 +106,8 @@ export const OPINION_ITEMS: OpinionItem[] = [
     author: "তানভীর আহমেদ",
     role: "শিক্ষাবিদ ও কলামিস্ট",
     initials: "ত",
+    image: "/images/news-2.jpg",
+    imageAlt: "কারিগরি শিক্ষা ও তরুণদের কর্মসংস্থান",
     href: "/news/op-3",
   },
   {
@@ -108,6 +116,8 @@ export const OPINION_ITEMS: OpinionItem[] = [
     author: "ফারহানা রহমান",
     role: "নগর পরিকল্পনাবিদ",
     initials: "ফ",
+    image: "/images/news-10.jpg",
+    imageAlt: "নগর পরিকল্পনা ও সড়ক যোগাযোগ",
     href: "/news/op-4",
   },
 ];

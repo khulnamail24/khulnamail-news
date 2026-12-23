@@ -104,12 +104,15 @@ export default function Navbar() {
   const [expandedDrawerItem, setExpandedDrawerItem] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [navItems, setNavItems] = useState<LiveNavItem[]>(NAV_ITEMS);
+  const [canScrollLeft, setCanScrollLeft] = useState<boolean>(false);
+  const [canScrollRight, setCanScrollRight] = useState<boolean>(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [isListening, setIsListening] = useState<boolean>(false);
 
   const calendarRef = useRef<HTMLDivElement | null>(null);
   const mobileCalendarRef = useRef<HTMLDivElement | null>(null);
   const navBarRef = useRef<HTMLElement | null>(null);
+  const navScrollRef = useRef<HTMLDivElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
 
   // Initialize live Bengali date and persisted dark mode strictly on client
@@ -199,6 +202,31 @@ export default function Navbar() {
       active = false;
     };
   }, []);
+
+  // Track horizontal scroll overflow on mobile navbar for arrow indicators
+  useEffect(() => {
+    const el = navScrollRef.current;
+    if (!el) return;
+
+    const updateScrollArrows = () => {
+      setCanScrollLeft(el.scrollLeft > 4);
+      setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+    };
+
+    const rafId = window.requestAnimationFrame(updateScrollArrows);
+    el.addEventListener("scroll", updateScrollArrows, { passive: true });
+    window.addEventListener("resize", updateScrollArrows);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      el.removeEventListener("scroll", updateScrollArrows);
+      window.removeEventListener("resize", updateScrollArrows);
+    };
+  }, [navItems]);
+
+  function scrollNavBy(delta: number) {
+    navScrollRef.current?.scrollBy({ left: delta, behavior: "smooth" });
+  }
 
   // Close popovers and drawer on Escape or outside click
   useEffect(() => {
@@ -601,9 +629,12 @@ export default function Navbar() {
         aria-label="প্রধান ক্যাটাগরি মেনু"
         className="sticky top-0 z-40 w-full bg-[linear-gradient(90deg,#DC0000_0%,#C80000_44%,#026B06_56%,#035B07_100%)] shadow-sm"
       >
-        <div className="mx-auto max-w-[1440px] px-3 sm:px-6 lg:px-8">
-          <div className="no-scrollbar flex items-center justify-start overflow-x-auto lg:justify-center lg:overflow-visible">
-            <ul className="flex h-[52px] xl:h-[56px] items-center gap-0.5 xl:gap-1 whitespace-nowrap text-[16px] xl:text-[17px] font-medium text-white">
+        <div className="relative mx-auto max-w-[1440px] lg:px-8">
+          <div
+            ref={navScrollRef}
+            className="no-scrollbar flex items-center justify-start overflow-x-auto px-3 sm:px-6 lg:justify-center lg:overflow-visible lg:px-0"
+          >
+            <ul className="flex h-[52px] xl:h-[56px] items-center gap-0.5 xl:gap-1 whitespace-nowrap pr-10 text-[16px] xl:text-[17px] font-medium text-white lg:pr-0">
               {/* Home Icon */}
               <li className="shrink-0">
                 <Link
@@ -688,6 +719,54 @@ export default function Navbar() {
               })}
             </ul>
           </div>
+
+          {canScrollLeft && (
+            <button
+              type="button"
+              onClick={() => scrollNavBy(-180)}
+              aria-label="পূর্ববর্তী মেনু দেখুন"
+              className="absolute inset-y-0 left-0 z-10 flex w-11 items-center justify-start bg-gradient-to-r from-[#DC0000] via-[#DC0000]/95 to-transparent pl-1.5 text-white lg:hidden"
+            >
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20">
+                <svg
+                  viewBox="0 0 20 20"
+                  className="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m12.5 5-5 5 5 5" />
+                </svg>
+              </span>
+            </button>
+          )}
+
+          {canScrollRight && (
+            <button
+              type="button"
+              onClick={() => scrollNavBy(180)}
+              aria-label="আরও মেনু দেখুন"
+              className="absolute inset-y-0 right-0 z-10 flex w-12 items-center justify-end bg-gradient-to-l from-[#035B07] via-[#035B07]/95 to-transparent pr-1.5 text-white lg:hidden"
+            >
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20">
+                <svg
+                  viewBox="0 0 20 20"
+                  className="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m7.5 5 5 5-5 5" />
+                </svg>
+              </span>
+            </button>
+          )}
         </div>
       </nav>
 

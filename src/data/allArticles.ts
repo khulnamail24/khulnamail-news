@@ -65,19 +65,6 @@ function buildStandardParagraphs(
   ];
 }
 
-const DEFAULT_IMAGES = [
-  "/images/news-1.jpg",
-  "/images/news-2.jpg",
-  "/images/news-3.jpg",
-  "/images/news-4.jpg",
-  "/images/news-5.jpg",
-  "/images/news-6.jpg",
-  "/images/news-7.jpg",
-  "/images/news-8.jpg",
-  "/images/news-9.jpg",
-  "/images/news-10.jpg",
-];
-
 const PUBLISH_DATE = "২০ ডিসেম্বর ২০২৬, রাত ৯:৩০";
 
 function createAllArticles(): ArticleDetail[] {
@@ -314,14 +301,14 @@ function createAllArticles(): ArticleDetail[] {
   });
 
   // 11. Opinion Columns
-  OPINION_ITEMS.forEach((item, index) => {
+  OPINION_ITEMS.forEach((item) => {
     items.push({
       slug: item.id,
       title: item.title,
       category: "মতামত",
       categoryHref: "/#opinion",
-      image: DEFAULT_IMAGES[(index + 1) % DEFAULT_IMAGES.length],
-      imageAlt: item.title,
+      image: item.image,
+      imageAlt: item.imageAlt,
       caption: `${item.title}। ফাইল ছবি: খুলনা মেইল`,
       reporter: `${item.author} (${item.role})`,
       publishedAt: PUBLISH_DATE,

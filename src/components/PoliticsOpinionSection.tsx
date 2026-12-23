@@ -31,6 +31,8 @@ export default function PoliticsOpinionSection({
       author: item.reporter || "নিজস্ব প্রতিবেদক",
       role: "মতামত",
       initials: (item.reporter || "ম").trim().charAt(0),
+      image: item.image,
+      imageAlt: item.imageAlt,
       href: item.href,
     })),
     ...OPINION_ITEMS,
@@ -94,17 +96,18 @@ export default function PoliticsOpinionSection({
           <SectionHeader title="মতামত" href="/#opinion" />
 
           <div className="mt-5 divide-y divide-slate-200 border border-[#026B06]/20 bg-[#F7FBF7] px-4 py-1 dark:divide-white/10 dark:border-[#026B06]/35 dark:bg-[#141c17]">
-            {opinionItems.map((item, index) => (
+            {opinionItems.map((item) => (
               <article key={item.id} className="py-3.5">
                 <Link href={item.href} className="group flex items-start gap-3.5">
-                  <span
-                    className={`mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[18px] font-bold text-white shadow-xs ${
-                      index % 2 === 0 ? "bg-brand-green" : "bg-brand-red"
-                    }`}
-                    aria-hidden="true"
-                  >
-                    {item.initials}
-                  </span>
+                  <div className="relative aspect-[16/10] w-[108px] shrink-0 overflow-hidden bg-slate-200 dark:bg-slate-800 sm:w-[116px]">
+                    <Image
+                      src={item.image}
+                      alt={item.imageAlt}
+                      fill
+                      sizes="116px"
+                      className="object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                    />
+                  </div>
                   <div className="min-w-0 flex-1">
                     <h3 className="text-[16px] font-bold leading-[1.4] text-[#141715] transition-colors group-hover:text-brand-green dark:text-slate-100 dark:group-hover:text-emerald-400 xl:text-[16.5px]">
                       {item.title}

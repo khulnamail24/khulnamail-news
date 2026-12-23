@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import SectionHeader from "@/components/SectionHeader";
 import { SHORTS_ITEMS, ShortVideoItem } from "@/data/shortsNews";
 
@@ -17,6 +17,14 @@ function ShortsPlayIcon({ className = "h-12 w-12" }: { className?: string }) {
   );
 }
 
+function getCardStep(container: HTMLDivElement): number {
+  const firstCard = container.firstElementChild as HTMLElement | null;
+  if (firstCard && firstCard.offsetWidth > 0) {
+    return firstCard.offsetWidth + 16; // gap-4 = 16px
+  }
+  return 230;
+}
+
 export default function ShortsSection({
   liveShorts = [],
 }: {
@@ -24,8 +32,100 @@ export default function ShortsSection({
 } = {}) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [activeShort, setActiveShort] = useState<ShortVideoItem | null>(null);
-  const allShorts =
-    liveShorts.length > 0 ? [...liveShorts, ...SHORTS_ITEMS] : SHORTS_ITEMS;
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+
+  const allShorts = useMemo(() => {
+    const combined =
+      liveShorts.length > 0 ? [...liveShorts, ...SHORTS_ITEMS] : SHORTS_ITEMS;
+    const seen = new Set<string>();
+    const unique: ShortVideoItem[] = [];
+    for (const item of combined) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      unique.push(item);
+    }
+    return unique;
+  }, [liveShorts]);
+
+  const scrollByDirection = useCallback((direction: "left" | "right") => {
+    const container = scrollRef.current;
+    if (!container) return;
+    const step = getCardStep(container);
+    const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
+
+    if (maxScroll <= 4) return;
+
+    if (direction === "right") {
+      if (container.scrollLeft >= maxScroll - 8) {
+        container.scrollTo({ left: 0, behavior: "smooth" });
+      } else {
+        container.scrollBy({ left: step, behavior: "smooth" });
+      }
+    } else if (container.scrollLeft <= 8) {
+      container.scrollTo({ left: maxScroll, behavior: "smooth" });
+    } else {
+      container.scrollBy({ left: -step, behavior: "smooth" });
+    }
+  }, []);
+
+  const scrollToSlide = useCallback((index: number) => {
+    const container = scrollRef.current;
+    if (!container) return;
+    const step = getCardStep(container);
+    const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
+    const targetLeft = Math.min(maxScroll, Math.max(0, index * step));
+    container.scrollTo({ left: targetLeft, behavior: "smooth" });
+    setActiveIndex(index);
+  }, []);
+
+  // Keep active indicator dot synchronized with horizontal scroll
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (!container) return;
+
+    const handleScroll = () => {
+      const step = getCardStep(container);
+      const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
+      if (maxScroll <= 4) {
+        setActiveIndex(0);
+        return;
+      }
+      if (container.scrollLeft >= maxScroll - 8) {
+        setActiveIndex(allShorts.length - 1);
+        return;
+      }
+      const nextIndex = Math.round(container.scrollLeft / step);
+      setActiveIndex(Math.min(allShorts.length - 1, Math.max(0, nextIndex)));
+    };
+
+    const rafId = window.requestAnimationFrame(handleScroll);
+    container.addEventListener("scroll", handleScroll, { passive: true });
+    window.addEventListener("resize", handleScroll);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      container.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("resize", handleScroll);
+    };
+  }, [allShorts.length]);
+
+  // Smooth auto-slide every 3.5s (pauses on hover, touch, focus, or open modal)
+  useEffect(() => {
+    if (isPaused || activeShort || allShorts.length <= 1) return;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      scrollByDirection("right");
+    }, 3500);
+
+    return () => window.clearInterval(timer);
+  }, [activeShort, allShorts.length, isPaused, scrollByDirection]);
 
   useEffect(() => {
     if (!activeShort) return;
@@ -46,16 +146,6 @@ export default function ShortsSection({
     };
   }, [activeShort]);
 
-  function scrollByDirection(direction: "left" | "right") {
-    const container = scrollRef.current;
-    if (!container) return;
-    const distance = Math.max(container.clientWidth * 0.65, 280);
-    container.scrollBy({
-      left: direction === "right" ? distance : -distance,
-      behavior: "smooth",
-    });
-  }
-
   return (
     <section
       id="shorts"
@@ -64,13 +154,21 @@ export default function ShortsSection({
     >
       <SectionHeader title="শর্টস" href="#shorts-all" />
 
-      {/* Horizontal 9:16 Reels Strip with Left / Right Arrows */}
-      <div className="relative mt-5">
+      {/* Auto-Sliding Horizontal 9:16 Reels Strip with Left / Right Arrows */}
+      <div
+        className="relative mt-5"
+        onMouseEnter={() => setIsPaused(true)}
+        onMouseLeave={() => setIsPaused(false)}
+        onTouchStart={() => setIsPaused(true)}
+        onTouchEnd={() => setIsPaused(false)}
+        onFocus={() => setIsPaused(true)}
+        onBlur={() => setIsPaused(false)}
+      >
         <button
           type="button"
           onClick={() => scrollByDirection("left")}
           aria-label="আগের শর্টস"
-          className="absolute left-2 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white/90 text-brand-green shadow-md transition hover:scale-105 hover:bg-white dark:bg-[#1e2430]/95 dark:text-emerald-400 sm:flex"
+          className="absolute left-2 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white/95 text-brand-green shadow-md transition hover:scale-105 hover:bg-brand-green hover:text-white dark:bg-[#1e2430]/95 dark:text-emerald-400 dark:hover:bg-brand-green dark:hover:text-white sm:h-10 sm:w-10"
         >
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="m11 17-5-5 5-5M18 17l-5-5 5-5" />
@@ -81,7 +179,7 @@ export default function ShortsSection({
           type="button"
           onClick={() => scrollByDirection("right")}
           aria-label="পরের শর্টস"
-          className="absolute right-2 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white/90 text-brand-green shadow-md transition hover:scale-105 hover:bg-white dark:bg-[#1e2430]/95 dark:text-emerald-400 sm:flex"
+          className="absolute right-2 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white/95 text-brand-green shadow-md transition hover:scale-105 hover:bg-brand-green hover:text-white dark:bg-[#1e2430]/95 dark:text-emerald-400 dark:hover:bg-brand-green dark:hover:text-white sm:h-10 sm:w-10"
         >
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="m13 17 5-5-5-5M6 17l5-5-5-5" />
@@ -90,7 +188,7 @@ export default function ShortsSection({
 
         <div
           ref={scrollRef}
-          className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2"
+          className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-2"
         >
           {allShorts.map((item) => (
             <button
@@ -140,6 +238,29 @@ export default function ShortsSection({
             </button>
           ))}
         </div>
+
+        {/* Clickable Slide Progress Dots */}
+        {allShorts.length > 1 && (
+          <div
+            className="mt-3 flex items-center justify-center gap-1.5"
+            aria-label="শর্টস স্লাইড ইন্ডিকেটর"
+          >
+            {allShorts.map((item, idx) => (
+              <button
+                key={`dot-${item.id}`}
+                type="button"
+                onClick={() => scrollToSlide(idx)}
+                aria-label={`শর্টস ${idx + 1} দেখুন`}
+                aria-current={activeIndex === idx ? "true" : undefined}
+                className={`h-2 cursor-pointer rounded-full transition-all duration-300 ${
+                  activeIndex === idx
+                    ? "w-6 bg-brand-red"
+                    : "w-2 bg-slate-300 hover:bg-brand-green dark:bg-slate-600"
+                }`}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       {/* 9:16 Vertical Shorts Modal */}
