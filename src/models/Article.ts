@@ -14,10 +14,13 @@ export interface IArticle {
   reporter: string;
   publishedAt: string;
   paragraphs: string[];
+  contentHtml?: string;
   quote?: string;
   tags: string[];
   views: number;
   isPublished: boolean;
+  homeOrder?: number;
+  categoryOrder?: number;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -89,6 +92,9 @@ const ArticleSchema = new Schema<IArticle>(
       required: true,
       default: [],
     },
+    contentHtml: {
+      type: String,
+    },
     quote: {
       type: String,
     },
@@ -103,6 +109,14 @@ const ArticleSchema = new Schema<IArticle>(
     isPublished: {
       type: Boolean,
       default: true,
+      index: true,
+    },
+    homeOrder: {
+      type: Number,
+      index: true,
+    },
+    categoryOrder: {
+      type: Number,
       index: true,
     },
   },

@@ -2,6 +2,10 @@ import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/adminAuth";
 import { connectToDatabase } from "@/lib/mongodb";
+import {
+  extractParagraphsFromHtml,
+  sanitizeArticleHtml,
+} from "@/lib/sanitizeHtml";
 import { Article } from "@/models/Article";
 
 interface ArticleCreatePayload {
@@ -18,6 +22,7 @@ interface ArticleCreatePayload {
   reporter?: string;
   publishedAt?: string;
   paragraphs?: string[];
+  contentHtml?: string;
   quote?: string | null;
   tags?: string[];
   isPublished?: boolean;
@@ -58,7 +63,7 @@ export async function GET(request: Request) {
     const q = searchParams.get("q")?.trim();
     const limitParam = Number(searchParams.get("limit") ?? "20");
     const limit = Number.isFinite(limitParam)
-      ? Math.max(1, Math.min(100, limitParam))
+      ? Math.max(1, Math.min(250, limitParam))
       : 20;
 
     const authed = await isAdminAuthenticated(request);
@@ -153,13 +158,25 @@ export async function POST(request: Request) {
       );
     }
 
-    const paragraphs = Array.isArray(body.paragraphs)
+    const contentHtml =
+      typeof body.contentHtml === "string" && body.contentHtml.trim()
+        ? sanitizeArticleHtml(body.contentHtml)
+        : undefined;
+
+    const providedParagraphs = Array.isArray(body.paragraphs)
       ? body.paragraphs
           .map((p) => (typeof p === "string" ? p.trim() : ""))
           .filter(Boolean)
       : [];
 
-    if (paragraphs.length === 0) {
+    const paragraphs =
+      providedParagraphs.length > 0
+        ? providedParagraphs
+        : contentHtml
+          ? extractParagraphsFromHtml(contentHtml)
+          : [];
+
+    if (paragraphs.length === 0 && !contentHtml) {
       return NextResponse.json(
         { error: "কমপক্ষে একটি অনুচ্ছেদ (paragraph) দিতে হবে।" },
         { status: 400, headers: NO_STORE_HEADERS }
@@ -222,6 +239,7 @@ export async function POST(request: Request) {
           ? body.publishedAt.trim()
           : new Date().toISOString(),
       paragraphs,
+      contentHtml,
       quote,
       tags: tags.length > 0 ? tags : [category],
       isPublished:

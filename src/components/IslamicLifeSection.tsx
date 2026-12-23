@@ -7,7 +7,7 @@ import {
   ISLAMIC_TOP_STORIES,
   IslamicNewsItem,
 } from "@/data/islamicLifeNews";
-import type { LiveArticleSummary } from "@/lib/liveArticles";
+import { dedupeByHref, type LiveArticleSummary } from "@/lib/liveArticles";
 
 function IslamicCard({ item }: { item: IslamicNewsItem }) {
   return (
@@ -35,7 +35,7 @@ export default function IslamicLifeSection({
 }: {
   liveItems?: LiveArticleSummary[];
 } = {}) {
-  const allIslamic: IslamicNewsItem[] = [
+  const allIslamic: IslamicNewsItem[] = dedupeByHref([
     ...liveItems.map((item) => ({
       id: item.id,
       title: item.title,
@@ -48,7 +48,7 @@ export default function IslamicLifeSection({
     ISLAMIC_LEAD_STORY,
     ...ISLAMIC_TOP_STORIES,
     ...ISLAMIC_BOTTOM_STORIES,
-  ];
+  ]);
   const leadStory = allIslamic[0];
   const rightStories = allIslamic.slice(1, 5);
 

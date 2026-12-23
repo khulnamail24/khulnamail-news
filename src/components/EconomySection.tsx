@@ -6,7 +6,7 @@ import {
   ECONOMY_LEAD_STORY,
   EconomyNewsItem,
 } from "@/data/economyNews";
-import type { LiveArticleSummary } from "@/lib/liveArticles";
+import { dedupeByHref, type LiveArticleSummary } from "@/lib/liveArticles";
 
 function EconomyCard({ item }: { item: EconomyNewsItem }) {
   return (
@@ -34,7 +34,7 @@ export default function EconomySection({
 }: {
   liveItems?: LiveArticleSummary[];
 } = {}) {
-  const allEconomy: EconomyNewsItem[] = [
+  const allEconomy: EconomyNewsItem[] = dedupeByHref([
     ...liveItems.map((item) => ({
       id: item.id,
       title: item.title,
@@ -46,7 +46,7 @@ export default function EconomySection({
     })),
     ECONOMY_LEAD_STORY,
     ...ECONOMY_GRID_STORIES,
-  ];
+  ]);
   const leadStory = allEconomy[0];
   const topPair = allEconomy.slice(1, 3);
   const bottomPair = allEconomy.slice(3, 5);

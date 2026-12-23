@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import SectionHeader from "@/components/SectionHeader";
 import { OPINION_ITEMS, POLITICS_NEWS } from "@/data/extraCategoriesNews";
-import type { LiveArticleSummary } from "@/lib/liveArticles";
+import { dedupeByHref, type LiveArticleSummary } from "@/lib/liveArticles";
 
 export default function PoliticsOpinionSection({
   livePolitics = [],
@@ -11,7 +11,7 @@ export default function PoliticsOpinionSection({
   livePolitics?: LiveArticleSummary[];
   liveOpinion?: LiveArticleSummary[];
 } = {}) {
-  const politicsItems = [
+  const politicsItems = dedupeByHref([
     ...livePolitics.map((item) => ({
       id: item.id,
       title: item.title,
@@ -20,11 +20,11 @@ export default function PoliticsOpinionSection({
       href: item.href,
     })),
     ...POLITICS_NEWS,
-  ].slice(0, POLITICS_NEWS.length);
+  ]).slice(0, POLITICS_NEWS.length);
   const leadPolitics = politicsItems[0];
   const sidePolitics = politicsItems.slice(1);
 
-  const opinionItems = [
+  const opinionItems = dedupeByHref([
     ...liveOpinion.map((item) => ({
       id: item.id,
       title: item.title,
@@ -34,7 +34,7 @@ export default function PoliticsOpinionSection({
       href: item.href,
     })),
     ...OPINION_ITEMS,
-  ].slice(0, OPINION_ITEMS.length);
+  ]).slice(0, OPINION_ITEMS.length);
 
   return (
     <section

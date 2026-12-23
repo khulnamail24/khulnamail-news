@@ -10,6 +10,7 @@ import {
   KhulnaDistrict,
   KhulnaNewsItem,
 } from "@/data/khulnaRegionNews";
+import { dedupeByHref } from "@/lib/articleDedupe";
 import type { LiveArticleSummary } from "@/lib/liveArticles";
 
 function RegionalCard({ item }: { item: KhulnaNewsItem }) {
@@ -59,7 +60,7 @@ export default function KhulnaRegionSection({
     href: item.href,
   }));
 
-  const allItems = [...mappedLive, ...KHULNA_REGION_NEWS];
+  const allItems = dedupeByHref([...mappedLive, ...KHULNA_REGION_NEWS]);
   const isAllView = selectedDistrict === "সব জেলা";
   const featuredItem = allItems[0];
   const gridItems = allItems.slice(1, 5);

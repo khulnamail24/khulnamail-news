@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { LATEST_NEWS, LEAD_STORY, MOST_READ_NEWS } from "@/data/leadNews";
+import { dedupeByHref } from "@/lib/articleDedupe";
 import type { LiveArticleSummary } from "@/lib/liveArticles";
 
 type TabKey = "latest" | "popular";
@@ -19,7 +20,7 @@ export default function LeadSection({
   const heroStory = leadOverride ?? LEAD_STORY;
   const mergedLatest =
     liveLatest.length > 0
-      ? [
+      ? dedupeByHref([
           ...liveLatest.map((item) => ({
             id: item.id,
             title: item.title,
@@ -28,7 +29,7 @@ export default function LeadSection({
             href: item.href,
           })),
           ...LATEST_NEWS,
-        ].slice(0, LATEST_NEWS.length)
+        ]).slice(0, LATEST_NEWS.length)
       : LATEST_NEWS;
   const activeItems = activeTab === "latest" ? mergedLatest : MOST_READ_NEWS;
 

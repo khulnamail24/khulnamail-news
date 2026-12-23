@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import AdBannerSlot from "@/components/AdBannerSlot";
 import BangladeshSection from "@/components/BangladeshSection";
 import CategoryTrioSection from "@/components/CategoryTrioSection";
 import EconomySection from "@/components/EconomySection";
@@ -23,40 +24,103 @@ import {
   SOCIAL_MEDIA_NEWS,
   type CategoryNewsItem,
 } from "@/data/extraCategoriesNews";
+import { getLiveActiveAds, type LiveAdsBySlot } from "@/lib/liveAds";
 import {
+  dedupeByHref,
   getLivePublishedArticles,
   type LiveArticleSummary,
 } from "@/lib/liveArticles";
+import {
+  getLiveMediaPosts,
+  type LiveMediaPostsResult,
+} from "@/lib/liveMediaPosts";
+
+const EMPTY_MEDIA: LiveMediaPostsResult = {
+  shorts: [],
+  photos: [],
+  videos: [],
+};
+
+function sortByCategoryOrder(items: LiveArticleSummary[]): LiveArticleSummary[] {
+  return [...items].sort((a, b) => {
+    const aHas = typeof a.categoryOrder === "number";
+    const bHas = typeof b.categoryOrder === "number";
+    if (aHas && bHas) return (a.categoryOrder as number) - (b.categoryOrder as number);
+    if (aHas) return -1;
+    if (bHas) return 1;
+    return 0;
+  });
+}
 
 function mergeCategory(
   liveArticles: LiveArticleSummary[],
   category: string,
   staticItems: CategoryNewsItem[]
 ): CategoryNewsItem[] {
-  const matched = liveArticles
-    .filter((item) => item.category === category)
-    .map((item) => ({
-      id: item.id,
-      title: item.title,
-      image: item.image,
-      imageAlt: item.imageAlt,
-      href: item.href,
-    }));
-  return [...matched, ...staticItems];
+  const matched = sortByCategoryOrder(
+    liveArticles.filter((item) => item.category === category)
+  ).map((item) => ({
+    id: item.id,
+    title: item.title,
+    image: item.image,
+    imageAlt: item.imageAlt,
+    href: item.href,
+  }));
+  return dedupeByHref([...matched, ...staticItems]);
 }
 
-function HomeSections({ liveArticles }: { liveArticles: LiveArticleSummary[] }) {
-  const leadOverride = liveArticles.find((item) => item.section === "lead");
-  const liveFeatured = liveArticles.filter(
-    (item) => item.section === "featured"
+function HomeSections({
+  liveArticles,
+  liveAds,
+  liveMedia,
+}: {
+  liveArticles: LiveArticleSummary[];
+  liveAds: LiveAdsBySlot;
+  liveMedia: LiveMediaPostsResult;
+}) {
+  const pinnedHome = liveArticles
+    .filter(
+      (item) =>
+        typeof item.homeOrder === "number" ||
+        item.section === "lead" ||
+        item.section === "featured"
+    )
+    .sort((a, b) => {
+      const aRank =
+        typeof a.homeOrder === "number"
+          ? a.homeOrder
+          : a.section === "lead"
+            ? 1
+            : 999;
+      const bRank =
+        typeof b.homeOrder === "number"
+          ? b.homeOrder
+          : b.section === "lead"
+            ? 1
+            : 999;
+      return aRank - bRank;
+    });
+
+  const leadOverride = pinnedHome.find(
+    (item) => item.homeOrder === 1 || item.section === "lead"
+  );
+  const liveFeatured = pinnedHome.filter(
+    (item) => item.slug !== leadOverride?.slug
   );
   const byCategory = (category: string) =>
-    liveArticles.filter((item) => item.category === category);
+    sortByCategoryOrder(
+      liveArticles.filter((item) => item.category === category)
+    );
 
   return (
     <main className="flex-1">
+      {liveAds["home-top-banner"] && liveAds["home-top-banner"].length > 0 && (
+        <div className="mx-auto w-full max-w-[1440px] px-4 pt-4 sm:px-6 lg:px-8">
+          <AdBannerSlot ads={liveAds["home-top-banner"]} hideWhenEmpty />
+        </div>
+      )}
       <LeadSection leadOverride={leadOverride} liveLatest={liveArticles} />
-      <NewsGridSection liveFeatured={liveFeatured} />
+      <NewsGridSection liveFeatured={liveFeatured} liveAds={liveAds} />
       <BangladeshSection liveItems={byCategory("বাংলাদেশ")} />
       <KhulnaRegionSection liveItems={byCategory("খুলনাঞ্চল")} />
       <PoliticsOpinionSection
@@ -121,21 +185,35 @@ function HomeSections({ liveArticles }: { liveArticles: LiveArticleSummary[] }) 
           },
         ]}
       />
-      <ShortsSection />
-      <PhotoGallerySection />
-      <VideoSection />
+      <ShortsSection liveShorts={liveMedia.shorts} />
+      <PhotoGallerySection liveAlbums={liveMedia.photos} />
+      <VideoSection liveVideos={liveMedia.videos} />
     </main>
   );
 }
 
 async function LiveHomeSections() {
-  const liveArticles = await getLivePublishedArticles(60);
-  return <HomeSections liveArticles={liveArticles} />;
+  const [liveArticles, liveAds, liveMedia] = await Promise.all([
+    getLivePublishedArticles(200),
+    getLiveActiveAds(),
+    getLiveMediaPosts(),
+  ]);
+  return (
+    <HomeSections
+      liveArticles={liveArticles}
+      liveAds={liveAds}
+      liveMedia={liveMedia}
+    />
+  );
 }
 
 export default function Home() {
   return (
-    <Suspense fallback={<HomeSections liveArticles={[]} />}>
+    <Suspense
+      fallback={
+        <HomeSections liveArticles={[]} liveAds={{}} liveMedia={EMPTY_MEDIA} />
+      }
+    >
       <LiveHomeSections />
     </Suspense>
   );

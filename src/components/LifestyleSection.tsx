@@ -6,7 +6,7 @@ import {
   LIFESTYLE_LEAD_STORY,
   LifestyleNewsItem,
 } from "@/data/lifestyleNews";
-import type { LiveArticleSummary } from "@/lib/liveArticles";
+import { dedupeByHref, type LiveArticleSummary } from "@/lib/liveArticles";
 
 function LifestyleCard({ item }: { item: LifestyleNewsItem }) {
   return (
@@ -34,7 +34,7 @@ export default function LifestyleSection({
 }: {
   liveItems?: LiveArticleSummary[];
 } = {}) {
-  const allLifestyle: LifestyleNewsItem[] = [
+  const allLifestyle: LifestyleNewsItem[] = dedupeByHref([
     ...liveItems.map((item) => ({
       id: item.id,
       title: item.title,
@@ -44,7 +44,7 @@ export default function LifestyleSection({
     })),
     LIFESTYLE_LEAD_STORY,
     ...LIFESTYLE_GRID_STORIES,
-  ];
+  ]);
   const leadStory = allLifestyle[0];
   const topRow = allLifestyle.slice(1, 4);
   const bottomRow = allLifestyle.slice(4, 7);

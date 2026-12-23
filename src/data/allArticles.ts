@@ -43,6 +43,7 @@ export interface ArticleDetail {
   reporter: string;
   publishedAt: string;
   paragraphs: string[];
+  contentHtml?: string;
   quote?: string;
   tags: string[];
 }
@@ -340,6 +341,10 @@ const ARTICLE_MAP = new Map<string, ArticleDetail>(
 
 export function getAllArticleSlugs(): string[] {
   return ALL_ARTICLES.map((article) => article.slug);
+}
+
+export function getAllStaticArticles(): ArticleDetail[] {
+  return ALL_ARTICLES;
 }
 
 export function getArticleBySlug(slug: string): ArticleDetail | undefined {

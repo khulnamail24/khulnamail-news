@@ -1,16 +1,29 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import AdBannerSlot from "@/components/AdBannerSlot";
 import type { ArticleDetail } from "@/data/allArticles";
+import type { LiveAdItem } from "@/lib/liveAds";
+import { sanitizeArticleHtml } from "@/lib/sanitizeHtml";
 
 const FONT_SIZES = [16.5, 18.5, 21] as const;
 
-export default function ArticleReader({ article }: { article: ArticleDetail }) {
+export default function ArticleReader({
+  article,
+  inlineAds = [],
+}: {
+  article: ArticleDetail;
+  inlineAds?: LiveAdItem[];
+}) {
   const [fontSizeIndex, setFontSizeIndex] = useState<number>(1);
   const [copied, setCopied] = useState<boolean>(false);
 
   const bodyFontSize = FONT_SIZES[fontSizeIndex];
+  const safeContentHtml = useMemo(
+    () => (article.contentHtml ? sanitizeArticleHtml(article.contentHtml) : ""),
+    [article.contentHtml]
+  );
 
   useEffect(() => {
     if (!copied) return;
@@ -180,38 +193,62 @@ export default function ArticleReader({ article }: { article: ArticleDetail }) {
       </figure>
 
       {/* Article Body Copy */}
-      <div
-        className="mt-6 space-y-5 font-normal leading-[1.88] text-[#1f2421] transition-all dark:text-slate-200"
-        style={{ fontSize: `${bodyFontSize}px` }}
-      >
-        {article.paragraphs.map((paragraph, index) => (
-          <div key={index} className="space-y-5">
-            <p>{paragraph}</p>
+      {safeContentHtml ? (
+        <div
+          className="mt-6 space-y-5 font-normal leading-[1.88] text-[#1f2421] transition-all dark:text-slate-200"
+          style={{ fontSize: `${bodyFontSize}px` }}
+        >
+          <div
+            className="article-rich-content"
+            dangerouslySetInnerHTML={{ __html: safeContentHtml }}
+          />
 
-            {/* Editorial Pull-Quote after 2nd paragraph */}
-            {index === 1 && article.quote && (
-              <blockquote className="my-6 border-l-4 border-brand-red bg-[#F3FAF3] px-5 py-4 text-[18px] font-semibold italic leading-[1.65] text-[#141715] dark:bg-[#152019] dark:text-slate-100">
-                “{article.quote}”
-              </blockquote>
-            )}
+          {article.quote && (
+            <blockquote className="my-6 border-l-4 border-brand-red bg-[#F3FAF3] px-5 py-4 text-[18px] font-semibold italic leading-[1.65] text-[#141715] dark:bg-[#152019] dark:text-slate-100">
+              “{article.quote}”
+            </blockquote>
+          )}
 
-            {/* Mid-article Ad Banner Slot after 2nd paragraph */}
-            {index === 1 && (
-              <div
-                className="my-6 flex min-h-[90px] w-full flex-col items-center justify-center border border-dashed border-slate-300 bg-slate-100/80 px-4 py-4 text-center dark:border-slate-700 dark:bg-[#1a1f29] print:hidden"
-                aria-label="বিজ্ঞাপন"
-              >
-                <span className="text-[11px] font-semibold tracking-wider text-slate-500 dark:text-slate-400">
-                  বিজ্ঞাপন
-                </span>
-                <span className="mt-0.5 text-sm font-medium text-slate-400 dark:text-slate-500">
-                  ৭২৮ × ৯০ ব্যানার স্পেস
-                </span>
-              </div>
-            )}
+          <div className="my-6 print:hidden" aria-label="বিজ্ঞাপন">
+            <AdBannerSlot
+              ads={inlineAds}
+              label="বিজ্ঞাপন"
+              hint="৭২৮ × ৯০ ব্যানার স্পেস"
+              className="min-h-[90px] py-4"
+            />
           </div>
-        ))}
-      </div>
+        </div>
+      ) : (
+        <div
+          className="mt-6 space-y-5 font-normal leading-[1.88] text-[#1f2421] transition-all dark:text-slate-200"
+          style={{ fontSize: `${bodyFontSize}px` }}
+        >
+          {article.paragraphs.map((paragraph, index) => (
+            <div key={index} className="space-y-5">
+              <p>{paragraph}</p>
+
+              {/* Editorial Pull-Quote after 2nd paragraph */}
+              {index === 1 && article.quote && (
+                <blockquote className="my-6 border-l-4 border-brand-red bg-[#F3FAF3] px-5 py-4 text-[18px] font-semibold italic leading-[1.65] text-[#141715] dark:bg-[#152019] dark:text-slate-100">
+                  “{article.quote}”
+                </blockquote>
+              )}
+
+              {/* Mid-article Ad Banner Slot after 2nd paragraph */}
+              {index === 1 && (
+                <div className="my-6 print:hidden" aria-label="বিজ্ঞাপন">
+                  <AdBannerSlot
+                    ads={inlineAds}
+                    label="বিজ্ঞাপন"
+                    hint="৭২৮ × ৯০ ব্যানার স্পেস"
+                    className="min-h-[90px] py-4"
+                  />
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

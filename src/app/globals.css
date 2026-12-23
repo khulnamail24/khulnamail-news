@@ -95,3 +95,150 @@ body {
 .gallery-scrollbar::-webkit-scrollbar-thumb:hover {
   background-color: rgba(255, 255, 255, 0.8);
 }
+
+/* WordPress Classic Editor & Public Rich Article Content */
+.article-rich-content p {
+  margin-bottom: 1em;
+}
+
+.article-rich-content p:last-child {
+  margin-bottom: 0;
+}
+
+.article-rich-content h1,
+.article-rich-content h2,
+.article-rich-content h3,
+.article-rich-content h4,
+.article-rich-content h5,
+.article-rich-content h6 {
+  font-weight: 700;
+  line-height: 1.35;
+  margin-top: 1.25em;
+  margin-bottom: 0.55em;
+  color: #141715;
+}
+
+.dark .article-rich-content h1,
+.dark .article-rich-content h2,
+.dark .article-rich-content h3,
+.dark .article-rich-content h4,
+.dark .article-rich-content h5,
+.dark .article-rich-content h6 {
+  color: #f8fafc;
+}
+
+.article-rich-content h1 {
+  font-size: 1.65em;
+}
+.article-rich-content h2 {
+  font-size: 1.4em;
+}
+.article-rich-content h3 {
+  font-size: 1.22em;
+}
+.article-rich-content h4 {
+  font-size: 1.1em;
+}
+.article-rich-content h5 {
+  font-size: 1em;
+}
+.article-rich-content h6 {
+  font-size: 0.92em;
+}
+
+.article-rich-content ul {
+  list-style-type: disc;
+  padding-left: 1.6rem;
+  margin-bottom: 1em;
+}
+
+.article-rich-content ol {
+  list-style-type: decimal;
+  padding-left: 1.6rem;
+  margin-bottom: 1em;
+}
+
+.article-rich-content li {
+  margin-bottom: 0.35em;
+}
+
+.article-rich-content blockquote {
+  border-left: 4px solid var(--brand-red);
+  background-color: #f3faf3;
+  padding: 0.85rem 1.15rem;
+  margin: 1.15rem 0;
+  font-style: italic;
+  font-weight: 500;
+  color: #141715;
+}
+
+.dark .article-rich-content blockquote {
+  background-color: #152019;
+  color: #f1f5f9;
+}
+
+.article-rich-content a {
+  color: var(--brand-green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.article-rich-content a:hover {
+  color: var(--brand-red);
+}
+
+.dark .article-rich-content a {
+  color: #4ade80;
+}
+
+.article-rich-content pre {
+  background-color: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  padding: 0.85rem 1rem;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.88em;
+  margin: 1rem 0;
+}
+
+.dark .article-rich-content pre {
+  background-color: #1e293b;
+  border-color: #334155;
+}
+
+.article-rich-content hr {
+  border: 0;
+  border-top: 1px solid #cbd5e1;
+  margin: 1.5rem 0;
+}
+
+.article-rich-content hr.km-more-divider {
+  border: 0;
+  border-top: 2px dashed var(--brand-green);
+  margin: 1.5rem 0;
+}
+
+.article-rich-content figure.km-inline-media,
+.article-rich-content figure {
+  margin: 1.25rem 0;
+}
+
+.article-rich-content img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 0;
+}
+
+.article-rich-content figcaption {
+  font-size: 0.84em;
+  color: #50575e;
+  background-color: #f3f4f6;
+  border-left: 3px solid var(--brand-green);
+  padding: 0.35rem 0.65rem;
+}
+
+.dark .article-rich-content figcaption {
+  background-color: #1a1f29;
+  color: #cbd5e1;
+}

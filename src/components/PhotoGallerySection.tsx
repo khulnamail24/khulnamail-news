@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { PHOTO_GALLERY_ALBUMS } from "@/data/photoGallery";
+import { PHOTO_GALLERY_ALBUMS, type GalleryAlbum } from "@/data/photoGallery";
 
 function GalleryStackIcon({ className = "h-5 w-5" }: { className?: string }) {
   return (
@@ -24,12 +24,22 @@ function GalleryStackIcon({ className = "h-5 w-5" }: { className?: string }) {
   );
 }
 
-export default function PhotoGallerySection() {
+export default function PhotoGallerySection({
+  liveAlbums = [],
+}: {
+  liveAlbums?: GalleryAlbum[];
+} = {}) {
   const [activeAlbumIndex, setActiveAlbumIndex] = useState<number>(0);
   const [activePhotoIndex, setActivePhotoIndex] = useState<number>(0);
   const [shareCopied, setShareCopied] = useState<boolean>(false);
 
-  const activeAlbum = PHOTO_GALLERY_ALBUMS[activeAlbumIndex];
+  const allAlbums =
+    liveAlbums.length > 0
+      ? [...liveAlbums, ...PHOTO_GALLERY_ALBUMS]
+      : PHOTO_GALLERY_ALBUMS;
+  const safeAlbumIndex =
+    activeAlbumIndex < allAlbums.length ? activeAlbumIndex : 0;
+  const activeAlbum = allAlbums[safeAlbumIndex];
   const activePhoto = activeAlbum.photos[activePhotoIndex] ?? activeAlbum.photos[0];
 
   useEffect(() => {
@@ -221,8 +231,8 @@ export default function PhotoGallerySection() {
           {/* Right Scrollable Album List */}
           <aside aria-label="ফটো অ্যালবাম তালিকা" className="lg:col-span-3">
             <div className="gallery-scrollbar max-h-[420px] space-y-3.5 overflow-y-auto pr-2 lg:h-[580px] lg:max-h-none xl:h-[630px]">
-              {PHOTO_GALLERY_ALBUMS.map((album, index) => {
-                const isActive = index === activeAlbumIndex;
+              {allAlbums.map((album, index) => {
+                const isActive = index === safeAlbumIndex;
                 return (
                   <button
                     key={album.id}

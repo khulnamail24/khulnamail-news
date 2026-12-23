@@ -71,6 +71,7 @@ export async function getLiveOrStaticArticle(
           Array.isArray(doc.paragraphs) && doc.paragraphs.length > 0
             ? doc.paragraphs
             : [doc.title],
+        contentHtml: doc.contentHtml || undefined,
         quote: doc.quote || undefined,
         tags:
           Array.isArray(doc.tags) && doc.tags.length > 0

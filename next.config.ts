@@ -10,6 +10,16 @@ const nextConfig: NextConfig = {
         hostname: "ik.imagekit.io",
         pathname: "/i4o7vztej/**",
       },
+      {
+        protocol: "https",
+        hostname: "i.ytimg.com",
+        pathname: "/**",
+      },
+      {
+        protocol: "https",
+        hostname: "img.youtube.com",
+        pathname: "/**",
+      },
     ],
   },
   turbopack: {

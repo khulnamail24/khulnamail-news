@@ -44,7 +44,9 @@ export const ADMIN_SECTIONS: Array<{ value: string; label: string }> = [
 
 export const REPORTER_PRESETS: string[] = [
   "নিজস্ব প্রতিবেদক, খুলনা",
+  "নিজস্ব প্রতিবেদক, ঢাকা",
   "স্টাফ রিপোর্টার",
+  "অনলাইন ডেস্ক",
   "ক্রীড়া ডেস্ক",
   "অর্থনীতি ডেস্ক",
   "আন্তর্জাতিক ডেস্ক",

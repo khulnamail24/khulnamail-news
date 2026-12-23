@@ -121,8 +121,18 @@ function VideoCard({
   );
 }
 
-export default function VideoSection() {
+export default function VideoSection({
+  liveVideos = [],
+}: {
+  liveVideos?: Array<VideoNewsItem & { isFeatured?: boolean }>;
+} = {}) {
   const [activeVideo, setActiveVideo] = useState<VideoNewsItem | null>(null);
+
+  const liveFeatured = liveVideos.filter((v) => v.isFeatured !== false);
+  const liveMore = liveVideos.filter((v) => v.isFeatured === false);
+  const featuredVideos = [...liveFeatured, ...FEATURED_VIDEOS].slice(0, 2);
+  const overflowFeatured = [...liveFeatured, ...FEATURED_VIDEOS].slice(2);
+  const moreVideos = [...liveMore, ...overflowFeatured, ...MORE_VIDEOS].slice(0, 4);
 
   useEffect(() => {
     if (!activeVideo) return;
@@ -174,7 +184,7 @@ export default function VideoSection() {
 
         {/* Top Row: 2 Large Video Cards */}
         <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-0 lg:divide-x lg:divide-white/30">
-          {FEATURED_VIDEOS.map((video, index) => (
+          {featuredVideos.map((video, index) => (
             <div
               key={video.id}
               className={index === 0 ? "lg:pr-6" : "lg:pl-6"}
@@ -189,7 +199,7 @@ export default function VideoSection() {
 
         {/* Bottom Row: 4 Medium Video Cards */}
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {MORE_VIDEOS.map((video) => (
+          {moreVideos.map((video) => (
             <VideoCard key={video.id} item={video} onPlay={setActiveVideo} />
           ))}
         </div>

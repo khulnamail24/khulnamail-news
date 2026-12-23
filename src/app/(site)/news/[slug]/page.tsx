@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import AdBannerSlot from "@/components/AdBannerSlot";
 import ArticleReader from "@/components/ArticleReader";
 import SectionHeader from "@/components/SectionHeader";
 import SidebarNewsTabs from "@/components/SidebarNewsTabs";
@@ -12,6 +13,7 @@ import {
   getRelatedArticles,
 } from "@/data/allArticles";
 import { getLiveOrStaticArticle } from "@/lib/getArticle";
+import { getLiveActiveAds } from "@/lib/liveAds";
 
 export function generateStaticParams() {
   return getAllArticleSlugs().map((slug) => ({ slug }));
@@ -67,7 +69,10 @@ async function ArticleMainContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const article = await getLiveOrStaticArticle(slug);
+  const [article, liveAds] = await Promise.all([
+    getLiveOrStaticArticle(slug),
+    getLiveActiveAds(),
+  ]);
 
   if (!article) {
     notFound();
@@ -124,7 +129,7 @@ async function ArticleMainContent({
       </h1>
 
       {/* Interactive Reader (Byline, Font Zoom, Share, Hero Photo, Body Copy) */}
-      <ArticleReader article={article} />
+      <ArticleReader article={article} inlineAds={liveAds["article-inline"]} />
 
       {/* Topic Tags */}
       <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-5 dark:border-slate-800 print:hidden">
@@ -190,6 +195,18 @@ async function RelatedNewsBlock({
   );
 }
 
+async function ArticleSidebarAd() {
+  const liveAds = await getLiveActiveAds();
+  return (
+    <AdBannerSlot
+      ads={liveAds["article-sidebar"]}
+      label="বিজ্ঞাপন"
+      hint="৩০০ × ২৫০ ব্যানার স্পেস"
+      className="min-h-[250px]"
+    />
+  );
+}
+
 export default function NewsDetailPage({
   params,
 }: {
@@ -209,14 +226,17 @@ export default function NewsDetailPage({
           <div className="flex flex-col gap-6 print:hidden">
             <SidebarNewsTabs />
 
-            <div className="flex min-h-[250px] w-full flex-col items-center justify-center border border-dashed border-slate-300 bg-slate-100/80 px-4 py-6 text-center dark:border-slate-700 dark:bg-[#1a1f29]">
-              <span className="text-xs font-semibold tracking-wider text-slate-500 dark:text-slate-400">
-                বিজ্ঞাপন
-              </span>
-              <span className="mt-1 text-sm font-medium text-slate-400 dark:text-slate-500">
-                ৩০০ × ২৫০ ব্যানার স্পেস
-              </span>
-            </div>
+            <Suspense
+              fallback={
+                <AdBannerSlot
+                  label="বিজ্ঞাপন"
+                  hint="৩০০ × ২৫০ ব্যানার স্পেস"
+                  className="min-h-[250px]"
+                />
+              }
+            >
+              <ArticleSidebarAd />
+            </Suspense>
           </div>
         </div>
 

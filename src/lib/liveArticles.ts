@@ -16,10 +16,14 @@ export interface LiveArticleSummary {
   reporter: string;
   publishedAt: string;
   href: string;
+  homeOrder?: number;
+  categoryOrder?: number;
 }
 
+export { dedupeByHref } from "@/lib/articleDedupe";
+
 export async function getLivePublishedArticles(
-  limit = 60
+  limit = 200
 ): Promise<LiveArticleSummary[]> {
   try {
     await io();
@@ -47,6 +51,10 @@ export async function getLivePublishedArticles(
       reporter: doc.reporter || "নিজস্ব প্রতিবেদক, খুলনা",
       publishedAt: doc.publishedAt || "",
       href: `/news/${encodeURIComponent(doc.slug)}`,
+      homeOrder:
+        typeof doc.homeOrder === "number" ? doc.homeOrder : undefined,
+      categoryOrder:
+        typeof doc.categoryOrder === "number" ? doc.categoryOrder : undefined,
     }));
   } catch {
     return [];

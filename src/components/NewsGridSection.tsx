@@ -6,7 +6,8 @@ import {
   GridNewsItem,
   LEFT_COLUMN_NEWS,
 } from "@/data/featuredGridNews";
-import type { LiveArticleSummary } from "@/lib/liveArticles";
+import type { LiveAdsBySlot } from "@/lib/liveAds";
+import { dedupeByHref, type LiveArticleSummary } from "@/lib/liveArticles";
 
 function OuterVerticalCard({ item }: { item: GridNewsItem }) {
   return (
@@ -52,10 +53,12 @@ function CenterCompactCard({ item }: { item: GridNewsItem }) {
 
 export default function NewsGridSection({
   liveFeatured = [],
+  liveAds = {},
 }: {
   liveFeatured?: LiveArticleSummary[];
+  liveAds?: LiveAdsBySlot;
 } = {}) {
-  const combined: GridNewsItem[] = [
+  const combined: GridNewsItem[] = dedupeByHref([
     ...liveFeatured.map((item) => ({
       id: item.id,
       title: item.title,
@@ -65,7 +68,7 @@ export default function NewsGridSection({
     })),
     ...LEFT_COLUMN_NEWS,
     ...CENTER_COLUMN_NEWS,
-  ];
+  ]);
   const leftItems = combined.slice(0, 3);
   const centerItems = combined.slice(3, 9);
 
@@ -92,7 +95,7 @@ export default function NewsGridSection({
 
           {/* Right Column: Ads & Widget Sidebar */}
           <aside aria-label="বিজ্ঞাপন ও উইজেট" className="lg:pl-5">
-            <SidebarWidgetArea />
+            <SidebarWidgetArea liveAds={liveAds} />
           </aside>
         </div>
       </div>

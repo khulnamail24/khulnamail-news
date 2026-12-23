@@ -7,7 +7,7 @@ import {
   SPORTS_LEAD_STORY,
   SportsNewsItem,
 } from "@/data/sportsNews";
-import type { LiveArticleSummary } from "@/lib/liveArticles";
+import { dedupeByHref, type LiveArticleSummary } from "@/lib/liveArticles";
 
 function SportsCard({
   item,
@@ -51,7 +51,7 @@ export default function SportsSection({
 }: {
   liveItems?: LiveArticleSummary[];
 } = {}) {
-  const allSports: SportsNewsItem[] = [
+  const allSports: SportsNewsItem[] = dedupeByHref([
     ...liveItems.map((item) => ({
       id: item.id,
       title: item.title,
@@ -62,7 +62,7 @@ export default function SportsSection({
     SPORTS_LEAD_STORY,
     ...SPORTS_GRID_STORIES,
     ...SPORTS_BOTTOM_STORIES,
-  ];
+  ]);
   const leadStory = allSports[0];
   const gridStories = allSports.slice(1, 5);
   const bottomStories = allSports.slice(5, 10);

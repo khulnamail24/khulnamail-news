@@ -7,12 +7,18 @@ import { signOut, useSession } from "next-auth/react";
 import {
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type DragEvent,
   type KeyboardEvent,
 } from "react";
+import AdsManagerPanel from "@/components/admin/AdsManagerPanel";
+import ClassicRichEditor, {
+  type InlineMediaAsset,
+} from "@/components/admin/ClassicRichEditor";
+import MultimediaPanel from "@/components/admin/MultimediaPanel";
+import ReorderPanel from "@/components/admin/ReorderPanel";
+import UsersManagerPanel from "@/components/admin/UsersManagerPanel";
 import {
   ADMIN_CATEGORIES,
   ADMIN_KHULNA_DISTRICTS,
@@ -23,8 +29,23 @@ import {
   formatDateShort,
   slugifyHeadline,
 } from "@/lib/adminConstants";
+import {
+  extractParagraphsFromHtml,
+  paragraphsToHtml,
+  sanitizeArticleHtml,
+} from "@/lib/sanitizeHtml";
 
-type AdminView = "dashboard" | "posts" | "editor" | "media";
+type AdminView =
+  | "dashboard"
+  | "posts"
+  | "editor"
+  | "reorder"
+  | "shorts"
+  | "photos"
+  | "videos"
+  | "ads"
+  | "media"
+  | "users";
 type PostStatusFilter = "all" | "published" | "draft";
 
 interface AdminArticle {
@@ -42,9 +63,12 @@ interface AdminArticle {
   reporter?: string;
   publishedAt?: string;
   paragraphs: string[];
+  contentHtml?: string;
   quote?: string;
   tags: string[];
   isPublished: boolean;
+  homeOrder?: number;
+  categoryOrder?: number;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -83,6 +107,7 @@ interface EditorFormState {
   slug: string;
   slugEditedManually: boolean;
   body: string;
+  contentHtml: string;
   quote: string;
   reporter: string;
   category: string;
@@ -102,6 +127,7 @@ const EMPTY_FORM: EditorFormState = {
   slug: "",
   slugEditedManually: false,
   body: "",
+  contentHtml: "",
   quote: "",
   reporter: "নিজস্ব প্রতিবেদক, খুলনা",
   category: ADMIN_CATEGORIES[0].label,
@@ -127,6 +153,14 @@ export default function AdminDashboard() {
 
   const authChecking = status === "loading" || status === "unauthenticated";
   const adminUser = session?.user?.email || "admin@gmail.com";
+  const currentUserId = session?.user?.id || "";
+  const userRole = session?.user?.role || "admin";
+  const roleLabel =
+    userRole === "admin"
+      ? "অ্যাডমিন"
+      : userRole === "editor"
+        ? "সম্পাদক"
+        : "প্রতিবেদক";
 
   const [view, setView] = useState<AdminView>("dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -153,6 +187,10 @@ export default function AdminDashboard() {
   const [mediaUploading, setMediaUploading] = useState(false);
   const [deletingFileId, setDeletingFileId] = useState<string | null>(null);
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
+  const [mediaPickerMode, setMediaPickerMode] = useState<"featured" | "inline">(
+    "featured"
+  );
+  const [modalUploading, setModalUploading] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
 
   // Health state
@@ -160,15 +198,19 @@ export default function AdminDashboard() {
 
   // Editor state
   const [form, setForm] = useState<EditorFormState>(EMPTY_FORM);
-  const [editorTab, setEditorTab] = useState<"write" | "preview">("write");
+  const [editorKey, setEditorKey] = useState(1);
   const [tagInput, setTagInput] = useState("");
   const [saving, setSaving] = useState(false);
   const [imageUploading, setImageUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+  const [authorBoxOpen, setAuthorBoxOpen] = useState(true);
 
-  const bodyRef = useRef<HTMLTextAreaElement | null>(null);
+  const inlineMediaCallbackRef = useRef<((asset: InlineMediaAsset) => void) | null>(
+    null
+  );
   const featuredInputRef = useRef<HTMLInputElement | null>(null);
   const mediaPageInputRef = useRef<HTMLInputElement | null>(null);
+  const modalUploadInputRef = useRef<HTMLInputElement | null>(null);
 
   const showNotice = useCallback((type: "success" | "error", text: string) => {
     setNotice({ type, text });
@@ -195,7 +237,7 @@ export default function AdminDashboard() {
       try {
         const params = new URLSearchParams();
         params.set("status", targetStatus);
-        params.set("limit", "100");
+        params.set("limit", "250");
         if (targetCategory) params.set("category", targetCategory);
         if (targetQ.trim()) params.set("q", targetQ.trim());
 
@@ -268,7 +310,7 @@ export default function AdminDashboard() {
 
     async function loadInitialData() {
       const [articlesRes, mediaRes, healthRes] = await Promise.allSettled([
-        fetch("/api/articles?status=all&limit=100", { cache: "no-store" }),
+        fetch("/api/articles?status=all&limit=250", { cache: "no-store" }),
         fetch("/api/media?limit=48", { cache: "no-store" }),
         fetch("/api/health", { cache: "no-store" }),
       ]);
@@ -311,8 +353,8 @@ export default function AdminDashboard() {
 
   function openNewPostEditor() {
     setForm(EMPTY_FORM);
+    setEditorKey((prev) => prev + 1);
     setTagInput("");
-    setEditorTab("write");
     setView("editor");
     setSidebarOpen(false);
   }
@@ -322,12 +364,17 @@ export default function AdminDashboard() {
       ADMIN_CATEGORIES.find((c) => c.label === article.category) ??
       ADMIN_CATEGORIES[0];
 
+    const initialHtml = article.contentHtml?.trim()
+      ? article.contentHtml
+      : paragraphsToHtml(article.paragraphs ?? []);
+
     setForm({
       originalSlug: article.slug,
       title: article.title,
       slug: article.slug,
       slugEditedManually: true,
       body: (article.paragraphs ?? []).join("\n\n"),
+      contentHtml: initialHtml,
       quote: article.quote ?? "",
       reporter: article.reporter || "নিজস্ব প্রতিবেদক, খুলনা",
       category: matchedCat.label,
@@ -340,8 +387,8 @@ export default function AdminDashboard() {
       tags: Array.isArray(article.tags) ? article.tags : [],
       isPublished: article.isPublished,
     });
+    setEditorKey((prev) => prev + 1);
     setTagInput("");
-    setEditorTab("write");
     setView("editor");
     setSidebarOpen(false);
   }
@@ -435,27 +482,44 @@ export default function AdminDashboard() {
     void handleFeaturedUpload(file);
   }
 
-  function insertBodySnippet(snippet: string) {
-    const textarea = bodyRef.current;
-    if (!textarea) {
-      setForm((prev) => ({
-        ...prev,
-        body: prev.body ? `${prev.body}\n\n${snippet}` : snippet,
-      }));
+  function handleMediaSelect(file: MediaItem) {
+    if (mediaPickerMode === "inline") {
+      inlineMediaCallbackRef.current?.({
+        url: file.url,
+        alt: form.title || file.name,
+        caption: "ছবি: খুলনা মেইল",
+      });
+      inlineMediaCallbackRef.current = null;
+      setMediaPickerOpen(false);
       return;
     }
 
-    const start = textarea.selectionStart ?? form.body.length;
-    const end = textarea.selectionEnd ?? form.body.length;
-    const before = form.body.slice(0, start);
-    const after = form.body.slice(end);
-    const next = `${before}${snippet}${after}`;
-    setForm((prev) => ({ ...prev, body: next }));
-    requestAnimationFrame(() => {
-      textarea.focus();
-      const cursor = start + snippet.length;
-      textarea.setSelectionRange(cursor, cursor);
-    });
+    setForm((prev) => ({
+      ...prev,
+      image: file.url,
+      imageFileId: file.fileId,
+    }));
+    setMediaPickerOpen(false);
+  }
+
+  async function handleModalDirectUpload(file: File | undefined) {
+    if (!file) return;
+    setModalUploading(true);
+    try {
+      const uploaded = await uploadFileToImageKit(file);
+      if (uploaded) {
+        handleMediaSelect(uploaded);
+        showNotice(
+          "success",
+          mediaPickerMode === "inline"
+            ? "ছবিটি ImageKit-এ আপলোড করে সংবাদের ভেতরে বসানো হয়েছে!"
+            : "ছবিটি ImageKit-এ আপলোড করে ফিচার্ড ইমেজ হিসেবে বসানো হয়েছে!"
+        );
+      }
+    } finally {
+      setModalUploading(false);
+      if (modalUploadInputRef.current) modalUploadInputRef.current.value = "";
+    }
   }
 
   function addTag(raw: string) {
@@ -491,12 +555,11 @@ export default function AdminDashboard() {
       return;
     }
 
-    const paragraphs = form.body
-      .split(/\n{2,}/)
-      .map((p) => p.trim())
-      .filter(Boolean);
+    const cleanHtml = sanitizeArticleHtml(form.contentHtml);
+    const paragraphs = extractParagraphsFromHtml(cleanHtml);
+    const hasInlineImage = cleanHtml.includes("<img");
 
-    if (paragraphs.length === 0) {
+    if (paragraphs.length === 0 && !hasInlineImage) {
       showNotice("error", "অনুগ্রহ করে সংবাদের মূল বিবরণ লিখুন।");
       return;
     }
@@ -523,7 +586,8 @@ export default function AdminDashboard() {
       imageAlt: form.title.trim(),
       caption: form.caption.trim() || "ছবি: খুলনা মেইল",
       reporter: form.reporter.trim() || "নিজস্ব প্রতিবেদক, খুলনা",
-      paragraphs,
+      paragraphs: paragraphs.length > 0 ? paragraphs : [form.title.trim()],
+      contentHtml: cleanHtml,
       quote: form.quote.trim() || null,
       tags: form.tags.length > 0 ? form.tags : [form.category],
       isPublished: targetPublished,
@@ -694,15 +758,6 @@ export default function AdminDashboard() {
     }
   }
 
-  const previewParagraphs = useMemo(
-    () =>
-      form.body
-        .split(/\n{2,}/)
-        .map((p) => p.trim())
-        .filter(Boolean),
-    [form.body]
-  );
-
   if (authChecking) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#f0f0f1]">
@@ -720,7 +775,15 @@ export default function AdminDashboard() {
     { id: "dashboard", label: "ড্যাশবোর্ড", icon: "⌂" },
     { id: "posts", label: "সব সংবাদ", icon: "▤" },
     { id: "editor", label: "নতুন যোগ করুন", icon: "＋" },
+    { id: "reorder", label: "রিঅর্ডার", icon: "⇅" },
+    { id: "shorts", label: "শর্টস", icon: "▶" },
+    { id: "photos", label: "ফটো", icon: "⊞" },
+    { id: "videos", label: "ভিডিও", icon: "▷" },
+    { id: "ads", label: "বিজ্ঞাপন", icon: "◫" },
     { id: "media", label: "মিডিয়া লাইব্রেরি", icon: "▣" },
+    ...(userRole === "admin"
+      ? [{ id: "users" as const, label: "ইউজার", icon: "👤" }]
+      : []),
   ];
 
   return (
@@ -768,8 +831,13 @@ export default function AdminDashboard() {
         </div>
 
         <div className="flex items-center gap-3 text-[13px]">
-          <span className="hidden text-slate-300 sm:inline">
-            স্বাগতম, <strong className="text-white">{adminUser}</strong>
+          <span className="hidden items-center gap-2 text-slate-300 sm:flex">
+            <span>
+              স্বাগতম, <strong className="text-white">{adminUser}</strong>
+            </span>
+            <span className="bg-brand-green px-2 py-0.5 text-[11px] font-bold text-white">
+              {roleLabel}
+            </span>
           </span>
           <button
             type="button"
@@ -826,6 +894,7 @@ export default function AdminDashboard() {
                     setView(item.id);
                     setSidebarOpen(false);
                     if (item.id === "posts") void loadArticles();
+                    if (item.id === "reorder") void loadArticles({ status: "all", category: "", q: "" });
                     if (item.id === "media") void loadMedia();
                   }}
                   className={`flex w-full cursor-pointer items-center gap-3 border-l-4 px-4 py-2.5 text-left text-[14.5px] font-medium transition ${
@@ -1387,141 +1456,27 @@ export default function AdminDashboard() {
                     </div>
                   </div>
 
-                  {/* Classic Write / Preview Box */}
-                  <div className="border border-[#c3c4c7] bg-white">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c3c4c7] bg-[#f6f7f7] px-3 py-2">
-                      {/* Toolbar Helper Buttons */}
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => insertBodySnippet("\n\n")}
-                          className="cursor-pointer border border-[#c3c4c7] bg-white px-2.5 py-1 text-[12.5px] font-semibold text-[#1d2327] hover:border-brand-green hover:text-brand-green"
-                        >
-                          ¶ নতুন অনুচ্ছেদ
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            insertBodySnippet("\n\nউপ-শিরোনাম:\n")
-                          }
-                          className="cursor-pointer border border-[#c3c4c7] bg-white px-2.5 py-1 text-[12.5px] font-semibold text-[#1d2327] hover:border-brand-green hover:text-brand-green"
-                        >
-                          H উপ-শিরোনাম
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            insertBodySnippet("\n\n“এখানে উদ্ধৃতি লিখুন”\n\n")
-                          }
-                          className="cursor-pointer border border-[#c3c4c7] bg-white px-2.5 py-1 text-[12.5px] font-semibold text-[#1d2327] hover:border-brand-green hover:text-brand-green"
-                        >
-                          “ উদ্ধৃতি
-                        </button>
-                      </div>
-
-                      {/* Write / Preview Tabs */}
-                      <div className="flex items-center border border-[#c3c4c7]">
-                        <button
-                          type="button"
-                          onClick={() => setEditorTab("write")}
-                          className={`cursor-pointer px-3 py-1 text-[12.5px] font-bold ${
-                            editorTab === "write"
-                              ? "bg-brand-green text-white"
-                              : "bg-white text-[#3c434a] hover:bg-slate-100"
-                          }`}
-                        >
-                          লিখুন
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setEditorTab("preview")}
-                          className={`cursor-pointer px-3 py-1 text-[12.5px] font-bold ${
-                            editorTab === "preview"
-                              ? "bg-brand-green text-white"
-                              : "bg-white text-[#3c434a] hover:bg-slate-100"
-                          }`}
-                        >
-                          প্রিভিউ
-                        </button>
-                      </div>
-                    </div>
-
-                    {editorTab === "write" ? (
-                      <div className="p-3">
-                        <textarea
-                          ref={bodyRef}
-                          rows={15}
-                          value={form.body}
-                          onChange={(e) =>
-                            setForm((prev) => ({ ...prev, body: e.target.value }))
-                          }
-                          placeholder={
-                            "এখানে সংবাদের বিস্তারিত বিবরণ লিখুন...\n\nনতুন অনুচ্ছেদ শুরু করতে দুইবার Enter চাপুন।"
-                          }
-                          className="w-full resize-y border border-[#dcdcdc] bg-white p-3 text-[16px] leading-[1.75] text-[#1d2327] outline-none focus:border-brand-green"
-                        />
-                        <div className="mt-1.5 flex items-center justify-between text-[12px] text-[#50575e]">
-                          <span>
-                            অনুচ্ছেদ সংখ্যা: {toBengaliNumber(previewParagraphs.length)}
-                          </span>
-                          <span>দুইবার Enter দিলে নতুন অনুচ্ছেদ তৈরি হবে</span>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="min-h-[340px] space-y-4 p-5">
-                        <div className="flex items-center gap-2">
-                          <span className="bg-brand-green px-2.5 py-0.5 text-[12.5px] font-bold text-white">
-                            {form.category}
-                          </span>
-                          {form.category === "খুলনাঞ্চল" && form.district && (
-                            <span className="bg-brand-red px-2.5 py-0.5 text-[12.5px] font-bold text-white">
-                              {form.district}
-                            </span>
-                          )}
-                        </div>
-                        <h2 className="text-[24px] font-bold leading-[1.35] text-[#141715]">
-                          {form.title || "শিরোনাম প্রিভিউ..."}
-                        </h2>
-                        <p className="border-y border-slate-200 py-2 text-[13.5px] text-slate-600">
-                          {form.reporter || "নিজস্ব প্রতিবেদক, খুলনা"}
-                        </p>
-                        {form.image && (
-                          <figure>
-                            <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-200">
-                              <Image
-                                src={form.image}
-                                alt={form.title || "প্রিভিউ ছবি"}
-                                fill
-                                sizes="(max-width: 1024px) 100vw, 720px"
-                                className="object-cover object-center"
-                              />
-                            </div>
-                            {form.caption && (
-                              <figcaption className="mt-1.5 text-[13px] text-slate-500">
-                                {form.caption}
-                              </figcaption>
-                            )}
-                          </figure>
-                        )}
-                        <div className="space-y-4 text-[17px] leading-[1.85] text-[#1e2220]">
-                          {previewParagraphs.length === 0 ? (
-                            <p className="text-slate-400">
-                              এখানে সংবাদের প্রিভিউ দেখা যাবে...
-                            </p>
-                          ) : (
-                            previewParagraphs.map((para, i) => (
-                              <p key={i}>{para}</p>
-                            ))
-                          )}
-                        </div>
-                        {form.quote.trim() && (
-                          <blockquote className="border-l-4 border-brand-green bg-emerald-50/70 px-4 py-3 text-[16.5px] font-semibold italic text-[#141715]">
-                            “{form.quote.trim()}”
-                          </blockquote>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                  {/* WordPress Classic TinyMCE Rich Editor */}
+                  <ClassicRichEditor
+                    value={form.contentHtml}
+                    editorKey={editorKey}
+                    onChange={(html) =>
+                      setForm((prev) => ({ ...prev, contentHtml: html }))
+                    }
+                    onRequestAddMedia={(insertMedia) => {
+                      inlineMediaCallbackRef.current = insertMedia;
+                      setMediaPickerMode("inline");
+                      setMediaPickerOpen(true);
+                      void loadMedia();
+                    }}
+                    title={form.title}
+                    category={form.category}
+                    district={form.district}
+                    reporter={form.reporter}
+                    image={form.image}
+                    caption={form.caption}
+                    quote={form.quote}
+                  />
 
                   {/* Pull Quote Metabox */}
                   <div className="border border-[#c3c4c7] bg-white">
@@ -1541,44 +1496,6 @@ export default function AdminDashboard() {
                     </div>
                   </div>
 
-                  {/* Reporter Metabox */}
-                  <div className="border border-[#c3c4c7] bg-white">
-                    <div className="border-b border-[#c3c4c7] px-4 py-2 text-[14px] font-bold text-[#1d2327]">
-                      প্রতিবেদক / ডেস্ক
-                    </div>
-                    <div className="space-y-2.5 p-3.5">
-                      <input
-                        type="text"
-                        value={form.reporter}
-                        onChange={(e) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            reporter: e.target.value,
-                          }))
-                        }
-                        placeholder="নিজস্ব প্রতিবেদক, খুলনা"
-                        className="w-full border border-[#c3c4c7] px-3 py-2 text-[14.5px] outline-none focus:border-brand-green"
-                      />
-                      <div className="flex flex-wrap gap-1.5">
-                        {REPORTER_PRESETS.map((preset) => (
-                          <button
-                            key={preset}
-                            type="button"
-                            onClick={() =>
-                              setForm((prev) => ({ ...prev, reporter: preset }))
-                            }
-                            className={`cursor-pointer border px-2.5 py-1 text-[12px] font-semibold transition ${
-                              form.reporter === preset
-                                ? "border-brand-green bg-brand-green text-white"
-                                : "border-[#c3c4c7] bg-[#f6f7f7] text-[#3c434a] hover:border-brand-green"
-                            }`}
-                          >
-                            {preset}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
                 </div>
 
                 {/* RIGHT METABOX COLUMN (~30%) */}
@@ -1674,6 +1591,68 @@ export default function AdminDashboard() {
                             : "প্রকাশ করুন"}
                       </button>
                     </div>
+                  </div>
+
+                  {/* Metabox 1.5: News Author Title (প্রতিবেদক / ডেস্ক) */}
+                  <div className="border border-[#c3c4c7] bg-white">
+                    <div className="flex items-center justify-between border-b border-[#c3c4c7] px-4 py-2.5">
+                      <span className="text-[14.5px] font-bold text-[#1d2327]">
+                        প্রতিবেদক (News Author Title)
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={authorBoxOpen ? "বক্স গুটিয়ে রাখুন" : "বক্স খুলুন"}
+                        aria-expanded={authorBoxOpen}
+                        onClick={() => setAuthorBoxOpen((prev) => !prev)}
+                        className="cursor-pointer px-1 text-[12px] text-[#50575e] transition hover:text-[#1d2327]"
+                      >
+                        {authorBoxOpen ? "▲" : "▼"}
+                      </button>
+                    </div>
+                    {authorBoxOpen && (
+                      <div className="space-y-2.5 p-4">
+                        <label
+                          htmlFor="news-author-title"
+                          className="block text-[13px] font-semibold text-[#50575e]"
+                        >
+                          News Author Title
+                        </label>
+                        <input
+                          id="news-author-title"
+                          type="text"
+                          value={form.reporter}
+                          onChange={(e) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              reporter: e.target.value,
+                            }))
+                          }
+                          placeholder="যেমন: নিজস্ব প্রতিবেদক, ঢাকা / নিজস্ব প্রতিবেদক, খুলনা"
+                          className="w-full border border-[#8c8f94] bg-white px-3 py-2 text-[14px] text-[#1d2327] outline-none focus:border-brand-green focus:ring-1 focus:ring-brand-green"
+                        />
+                        <div className="flex flex-wrap gap-1.5">
+                          {REPORTER_PRESETS.map((preset) => (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  reporter: preset,
+                                }))
+                              }
+                              className={`cursor-pointer border px-2 py-0.5 text-[11.5px] font-semibold transition ${
+                                form.reporter === preset
+                                  ? "border-brand-green bg-brand-green text-white"
+                                  : "border-[#c3c4c7] bg-[#f6f7f7] text-[#3c434a] hover:border-brand-green"
+                              }`}
+                            >
+                              {preset}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Metabox 2: বিভাগ (Categories) */}
@@ -1822,6 +1801,7 @@ export default function AdminDashboard() {
                       <button
                         type="button"
                         onClick={() => {
+                          setMediaPickerMode("featured");
                           setMediaPickerOpen(true);
                           void loadMedia();
                         }}
@@ -1921,6 +1901,57 @@ export default function AdminDashboard() {
                 </div>
               </div>
             </div>
+          )}
+
+          {/* VIEW 3.5: REORDER (Lead & Position Ordering) */}
+          {view === "reorder" && (
+            <ReorderPanel
+              articles={articles}
+              onSaved={() => loadArticles({ status: "all", category: "", q: "" })}
+              onNotice={showNotice}
+              onUnauthorized={() => router.replace("/admin/login")}
+            />
+          )}
+
+          {/* VIEW 3.6: MULTIMEDIA MANAGER (Shorts / Photos / Videos) */}
+          {(view === "shorts" || view === "photos" || view === "videos") && (
+            <MultimediaPanel
+              activeType={
+                view === "shorts"
+                  ? "short"
+                  : view === "photos"
+                    ? "photo"
+                    : "video"
+              }
+              onChangeType={(next) =>
+                setView(
+                  next === "short"
+                    ? "shorts"
+                    : next === "photo"
+                      ? "photos"
+                      : "videos"
+                )
+              }
+              onNotice={showNotice}
+              onUnauthorized={() => router.replace("/admin/login")}
+            />
+          )}
+
+          {/* VIEW 3.7: ADVERTISEMENTS MANAGER */}
+          {view === "ads" && (
+            <AdsManagerPanel
+              onNotice={showNotice}
+              onUnauthorized={() => router.replace("/admin/login")}
+            />
+          )}
+
+          {/* VIEW 3.9: USERS MANAGER (Admin Only) */}
+          {view === "users" && userRole === "admin" && (
+            <UsersManagerPanel
+              currentUserId={currentUserId}
+              onNotice={showNotice}
+              onUnauthorized={() => router.replace("/admin/login")}
+            />
           )}
 
           {/* VIEW 4: MEDIA LIBRARY (ImageKit) */}
@@ -2051,7 +2082,7 @@ export default function AdminDashboard() {
         </main>
       </div>
 
-      {/* Media Picker Modal (inside Editor) */}
+      {/* Media Picker Modal (Featured Image & Add Media Inline Insert) */}
       {mediaPickerOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
@@ -2061,18 +2092,41 @@ export default function AdminDashboard() {
             className="flex max-h-[85vh] w-full max-w-[920px] flex-col border border-[#c3c4c7] bg-white shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[#c3c4c7] px-5 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c3c4c7] px-5 py-3">
               <h2 className="text-[17px] font-bold text-[#1d2327]">
-                মিডিয়া লাইব্রেরি থেকে ছবি নির্বাচন করুন
+                {mediaPickerMode === "inline"
+                  ? "Add Media — সংবাদের ভেতরে ছবি যোগ করুন"
+                  : "মিডিয়া লাইব্রেরি থেকে ফিচার্ড ইমেজ বাছুন"}
               </h2>
-              <button
-                type="button"
-                onClick={() => setMediaPickerOpen(false)}
-                className="cursor-pointer px-2 py-1 text-[18px] text-[#50575e] hover:text-brand-red"
-                aria-label="বন্ধ করুন"
-              >
-                ✕
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={modalUploading}
+                  onClick={() => modalUploadInputRef.current?.click()}
+                  className="cursor-pointer bg-brand-green px-3 py-1.5 text-[13px] font-bold text-white transition hover:bg-brand-green-deep disabled:opacity-60"
+                >
+                  {modalUploading
+                    ? "আপলোড হচ্ছে..."
+                    : "+ নতুন ছবি আপলোড করে বসান"}
+                </button>
+                <input
+                  ref={modalUploadInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) =>
+                    void handleModalDirectUpload(e.target.files?.[0])
+                  }
+                />
+                <button
+                  type="button"
+                  onClick={() => setMediaPickerOpen(false)}
+                  className="cursor-pointer px-2 py-1 text-[18px] text-[#50575e] hover:text-brand-red"
+                  aria-label="বন্ধ করুন"
+                >
+                  ✕
+                </button>
+              </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-5">
@@ -2082,24 +2136,18 @@ export default function AdminDashboard() {
                 </div>
               ) : mediaFiles.length === 0 ? (
                 <div className="py-12 text-center text-[14px] text-[#50575e]">
-                  মিডিয়া লাইব্রেরিতে এখনো কোনো ছবি নেই।
+                  মিডিয়া লাইব্রেরিতে এখনো কোনো ছবি নেই। উপরের সবুজ বাটনে ক্লিক করে আপলোড করুন।
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
                   {mediaFiles.map((file) => {
-                    const selected = form.image === file.url;
+                    const selected =
+                      mediaPickerMode === "featured" && form.image === file.url;
                     return (
                       <button
                         key={file.fileId}
                         type="button"
-                        onClick={() => {
-                          setForm((prev) => ({
-                            ...prev,
-                            image: file.url,
-                            imageFileId: file.fileId,
-                          }));
-                          setMediaPickerOpen(false);
-                        }}
+                        onClick={() => handleMediaSelect(file)}
                         className={`group cursor-pointer border-2 bg-white text-left transition ${
                           selected
                             ? "border-brand-green"

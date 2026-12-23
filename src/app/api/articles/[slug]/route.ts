@@ -4,6 +4,10 @@ import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/adminAuth";
 import { deleteImageFromImageKit } from "@/lib/imagekit";
 import { connectToDatabase } from "@/lib/mongodb";
+import {
+  extractParagraphsFromHtml,
+  sanitizeArticleHtml,
+} from "@/lib/sanitizeHtml";
 import { Article } from "@/models/Article";
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
@@ -151,6 +155,23 @@ export async function PATCH(
           );
         }
         $set.slug = nextSlug;
+      }
+    }
+
+    if ("contentHtml" in body) {
+      if (body.contentHtml === null || (typeof body.contentHtml === "string" && !body.contentHtml.trim())) {
+        $unset.contentHtml = 1;
+      } else if (typeof body.contentHtml === "string") {
+        const sanitized = sanitizeArticleHtml(body.contentHtml);
+        if (sanitized) {
+          $set.contentHtml = sanitized;
+          if (!("paragraphs" in body)) {
+            const derived = extractParagraphsFromHtml(sanitized);
+            if (derived.length > 0) {
+              $set.paragraphs = derived;
+            }
+          }
+        }
       }
     }
 

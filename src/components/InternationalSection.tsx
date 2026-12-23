@@ -7,7 +7,7 @@ import {
   INTERNATIONAL_SIDE_STORIES,
   InternationalNewsItem,
 } from "@/data/internationalNews";
-import type { LiveArticleSummary } from "@/lib/liveArticles";
+import { dedupeByHref, type LiveArticleSummary } from "@/lib/liveArticles";
 
 function SideHorizontalCard({ item }: { item: InternationalNewsItem }) {
   return (
@@ -56,7 +56,7 @@ export default function InternationalSection({
 }: {
   liveItems?: LiveArticleSummary[];
 } = {}) {
-  const allInternational: InternationalNewsItem[] = [
+  const allInternational: InternationalNewsItem[] = dedupeByHref([
     ...liveItems.map((item) => ({
       id: item.id,
       title: item.title,
@@ -69,7 +69,7 @@ export default function InternationalSection({
     INTERNATIONAL_LEAD_STORY,
     ...INTERNATIONAL_SIDE_STORIES,
     ...INTERNATIONAL_BOTTOM_STORIES,
-  ];
+  ]);
   const leadStory = allInternational[0];
   const sideStories = allInternational.slice(1, 4);
   const bottomStories = allInternational.slice(4, 7);

@@ -17,9 +17,15 @@ function ShortsPlayIcon({ className = "h-12 w-12" }: { className?: string }) {
   );
 }
 
-export default function ShortsSection() {
+export default function ShortsSection({
+  liveShorts = [],
+}: {
+  liveShorts?: ShortVideoItem[];
+} = {}) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [activeShort, setActiveShort] = useState<ShortVideoItem | null>(null);
+  const allShorts =
+    liveShorts.length > 0 ? [...liveShorts, ...SHORTS_ITEMS] : SHORTS_ITEMS;
 
   useEffect(() => {
     if (!activeShort) return;
@@ -86,7 +92,7 @@ export default function ShortsSection() {
           ref={scrollRef}
           className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2"
         >
-          {SHORTS_ITEMS.map((item) => (
+          {allShorts.map((item) => (
             <button
               key={item.id}
               type="button"
