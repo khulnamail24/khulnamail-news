@@ -1,11 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
+import AdBannerSlot from "@/components/AdBannerSlot";
 import SectionHeader from "@/components/SectionHeader";
 import {
   LIFESTYLE_GRID_STORIES,
   LIFESTYLE_LEAD_STORY,
   LifestyleNewsItem,
 } from "@/data/lifestyleNews";
+import type { LiveAdsBySlot } from "@/lib/liveAds";
 import { dedupeByHref, type LiveArticleSummary } from "@/lib/liveArticles";
 
 function LifestyleCard({ item }: { item: LifestyleNewsItem }) {
@@ -31,8 +33,10 @@ function LifestyleCard({ item }: { item: LifestyleNewsItem }) {
 
 export default function LifestyleSection({
   liveItems = [],
+  liveAds = {},
 }: {
   liveItems?: LiveArticleSummary[];
+  liveAds?: LiveAdsBySlot;
 } = {}) {
   const allLifestyle: LifestyleNewsItem[] = dedupeByHref([
     ...liveItems.map((item) => ({
@@ -46,8 +50,8 @@ export default function LifestyleSection({
     ...LIFESTYLE_GRID_STORIES,
   ]);
   const leadStory = allLifestyle[0];
-  const topRow = allLifestyle.slice(1, 4);
-  const bottomRow = allLifestyle.slice(4, 7);
+  const topRow = allLifestyle.slice(1, 3);
+  const bottomRow = allLifestyle.slice(3, 5);
 
   return (
     <section
@@ -57,7 +61,7 @@ export default function LifestyleSection({
     >
       <SectionHeader title="লাইফ স্টাইল" href="/#lifestyle" />
 
-      {/* Main 2-Part Grid: Left Tall Portrait + Right 3x2 Cards */}
+      {/* Main 3-Part Grid: Left Tall Portrait + Middle 2x2 Cards + Right 2 Ad Spaces */}
       <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
         {/* Left Portrait Lead Card */}
         <article className="flex flex-col lg:col-span-3">
@@ -80,9 +84,9 @@ export default function LifestyleSection({
           </Link>
         </article>
 
-        {/* Right 3x2 Grid */}
-        <div className="flex flex-col gap-5 lg:col-span-9">
-          <div className="grid grid-cols-1 gap-x-5 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+        {/* Middle 2x2 Grid */}
+        <div className="flex flex-col gap-5 lg:col-span-6">
+          <div className="grid grid-cols-1 gap-x-5 gap-y-5 sm:grid-cols-2">
             {topRow.map((item) => (
               <LifestyleCard key={item.id} item={item} />
             ))}
@@ -93,11 +97,27 @@ export default function LifestyleSection({
             aria-hidden="true"
           />
 
-          <div className="grid grid-cols-1 gap-x-5 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-x-5 gap-y-5 sm:grid-cols-2">
             {bottomRow.map((item) => (
               <LifestyleCard key={item.id} item={item} />
             ))}
           </div>
+        </div>
+
+        {/* Right Ad Space Column */}
+        <div className="flex flex-col gap-5 lg:col-span-3">
+          <AdBannerSlot
+            ads={liveAds["home-lifestyle-1"]}
+            label="বিজ্ঞাপন স্পেস"
+            hint="৩০০ × ২৫০ ব্যানার"
+            className="min-h-[250px] flex-1"
+          />
+          <AdBannerSlot
+            ads={liveAds["home-lifestyle-2"]}
+            label="বিজ্ঞাপন স্পেস"
+            hint="৩০০ × ২৫০ ব্যানার"
+            className="min-h-[250px] flex-1"
+          />
         </div>
       </div>
     </section>

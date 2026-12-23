@@ -88,6 +88,11 @@ function SocialIcon({ id }: { id: SocialItem["id"] }) {
   }
 }
 
+type LiveNavItem = Omit<NavItem, "children"> & {
+  id?: string;
+  children?: Array<{ id?: string; label: string; href: string }>;
+};
+
 export default function Navbar() {
   const [bengaliDate, setBengaliDate] = useState<string>("");
   const [isDark, setIsDark] = useState<boolean>(false);
@@ -98,7 +103,7 @@ export default function Navbar() {
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [expandedDrawerItem, setExpandedDrawerItem] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [navItems, setNavItems] = useState<NavItem[]>(NAV_ITEMS);
+  const [navItems, setNavItems] = useState<LiveNavItem[]>(NAV_ITEMS);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [isListening, setIsListening] = useState<boolean>(false);
 
@@ -136,6 +141,8 @@ export default function Navbar() {
         if (!res.ok) return;
         const data = (await res.json()) as {
           items?: Array<{
+            _id?: string;
+            slug?: string;
             name: string;
             href: string;
             navPlacement: "main" | "more" | "none";
@@ -145,18 +152,34 @@ export default function Navbar() {
         if (!active || !Array.isArray(data.items) || data.items.length === 0) {
           return;
         }
-        const mainItems: NavItem[] = data.items
-          .filter((i) => i.isActive && i.navPlacement === "main")
-          .map((i) => ({ label: i.name, href: i.href }));
-        const moreChildren = data.items
-          .filter((i) => i.isActive && i.navPlacement === "more")
-          .map((i) => ({ label: i.name, href: i.href }));
+        const seenMain = new Set<string>();
+        const mainItems: LiveNavItem[] = [];
+        const seenMore = new Set<string>();
+        const moreChildren: Array<{ id?: string; label: string; href: string }> = [];
 
-        const combined: NavItem[] =
+        for (const i of data.items) {
+          if (!i.isActive) continue;
+          const label = i.name.trim();
+          if (!label) continue;
+          const id = i._id || i.slug || label;
+
+          if (i.navPlacement === "main") {
+            if (seenMain.has(label)) continue;
+            seenMain.add(label);
+            mainItems.push({ id, label, href: i.href });
+          } else if (i.navPlacement === "more") {
+            if (seenMore.has(label)) continue;
+            seenMore.add(label);
+            moreChildren.push({ id, label, href: i.href });
+          }
+        }
+
+        const combined: LiveNavItem[] =
           moreChildren.length > 0
             ? [
                 ...mainItems,
                 {
+                  id: "__more__",
                   label: "আরও",
                   href: moreChildren[0].href || "/#photo-gallery",
                   children: moreChildren,
@@ -594,13 +617,13 @@ export default function Navbar() {
                 </Link>
               </li>
 
-              {navItems.map((item) => {
+              {navItems.map((item, idx) => {
                 const hasChildren = Boolean(item.children?.length);
                 const isOpen = openDropdown === item.label;
 
                 return (
                   <li
-                    key={item.label}
+                    key={item.id ?? `${item.label}-${idx}`}
                     className="relative shrink-0"
                     onMouseEnter={() => {
                       if (hasChildren) setOpenDropdown(item.label);
@@ -638,8 +661,8 @@ export default function Navbar() {
 
                         {isOpen && (
                           <ul className="hidden lg:block absolute right-0 top-full z-50 min-w-[185px] rounded-b-md border border-slate-200 bg-white py-1.5 text-slate-800 shadow-xl dark:border-slate-700 dark:bg-[#1e2430] dark:text-slate-100">
-                            {item.children?.map((sub) => (
-                              <li key={sub.label}>
+                            {item.children?.map((sub, subIdx) => (
+                              <li key={sub.id ?? `${sub.label}-${subIdx}`}>
                                 <Link
                                   href={sub.href}
                                   onClick={() => setOpenDropdown(null)}
@@ -751,12 +774,12 @@ export default function Navbar() {
                   </Link>
                 </li>
 
-                {navItems.map((item) => {
+                {navItems.map((item, idx) => {
                   const hasChildren = Boolean(item.children?.length);
                   const isExpanded = expandedDrawerItem === item.label;
 
                   return (
-                    <li key={item.label}>
+                    <li key={item.id ?? `${item.label}-${idx}`}>
                       {hasChildren ? (
                         <div>
                           <button
@@ -788,8 +811,8 @@ export default function Navbar() {
 
                           {isExpanded && (
                             <ul className="ml-4 mt-0.5 space-y-0.5 border-l-2 border-brand-green/40 pl-3 text-[15px] font-normal text-slate-600 dark:text-slate-300">
-                              {item.children?.map((sub) => (
-                                <li key={sub.label}>
+                              {item.children?.map((sub, subIdx) => (
+                                <li key={sub.id ?? `${sub.label}-${subIdx}`}>
                                   <Link
                                     href={sub.href}
                                     onClick={() => setIsDrawerOpen(false)}

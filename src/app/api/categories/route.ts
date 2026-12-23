@@ -35,15 +35,75 @@ function isValidPlacement(val: string): val is NavPlacement {
   return NAV_PLACEMENTS.includes(val as NavPlacement);
 }
 
-async function ensureDefaultCategoriesSeeded() {
-  const count = await CategoryNav.estimatedDocumentCount();
-  if (count === 0) {
-    try {
-      await CategoryNav.insertMany(DEFAULT_CATEGORIES_NAV, { ordered: false });
-    } catch {
-      // Ignore concurrent seed duplicate key races
+let seedInFlight: Promise<void> | null = null;
+let hasCheckedDuplicates = false;
+
+async function removeDuplicateSlugDocs() {
+  if (hasCheckedDuplicates) return;
+  hasCheckedDuplicates = true;
+
+  const docs = await CategoryNav.find(
+    {},
+    { _id: 1, slug: 1, name: 1, href: 1 }
+  )
+    .sort({ order: 1, createdAt: 1, _id: 1 })
+    .lean();
+
+  const seenSlugs = new Set<string>();
+  const seenNameHref = new Set<string>();
+  const duplicateIds: mongoose.Types.ObjectId[] = [];
+
+  for (const doc of docs) {
+    const slugKey = (doc.slug || "").trim();
+    const nameHrefKey = `${(doc.name || "").trim()}::${(doc.href || "").trim()}`;
+
+    if (
+      (slugKey && seenSlugs.has(slugKey)) ||
+      (doc.name?.trim() && seenNameHref.has(nameHrefKey))
+    ) {
+      duplicateIds.push(doc._id as mongoose.Types.ObjectId);
+      continue;
     }
+
+    if (slugKey) seenSlugs.add(slugKey);
+    if (doc.name?.trim()) seenNameHref.add(nameHrefKey);
   }
+
+  if (duplicateIds.length > 0) {
+    await CategoryNav.deleteMany({ _id: { $in: duplicateIds } });
+  }
+
+  await CategoryNav.syncIndexes().catch(() => {
+    // Ignore index sync errors during transient startup races
+  });
+}
+
+async function ensureDefaultCategoriesSeeded() {
+  if (!seedInFlight) {
+    seedInFlight = (async () => {
+      const count = await CategoryNav.estimatedDocumentCount();
+      if (count === 0) {
+        try {
+          await CategoryNav.bulkWrite(
+            DEFAULT_CATEGORIES_NAV.map((item) => ({
+              updateOne: {
+                filter: { slug: item.slug },
+                update: { $setOnInsert: item },
+                upsert: true,
+              },
+            })),
+            { ordered: false }
+          );
+        } catch {
+          // Ignore concurrent seed duplicate key races
+        }
+      }
+      await removeDuplicateSlugDocs();
+    })().finally(() => {
+      seedInFlight = null;
+    });
+  }
+  await seedInFlight;
 }
 
 export async function GET(request: Request) {
@@ -129,6 +189,13 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "ক্যাটাগরি / মেনুর নাম অবশ্যই দিতে হবে।" },
         { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    if (await CategoryNav.exists({ name })) {
+      return NextResponse.json(
+        { error: "এই নামের ক্যাটাগরি ইতিমধ্যেই রয়েছে।" },
+        { status: 409, headers: NO_STORE_HEADERS }
       );
     }
 

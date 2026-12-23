@@ -127,9 +127,10 @@ function HomeSections({
         livePolitics={byCategory("রাজনীতি")}
         liveOpinion={byCategory("মতামত")}
       />
+      <SportsSection liveItems={byCategory("মাঠে ময়দানে")} />
+      <ShortsSection liveShorts={liveMedia.shorts} />
       <EconomySection liveItems={byCategory("অর্থ ও বানিজ্য")} />
       <InternationalSection liveItems={byCategory("আন্তর্জাতিক")} />
-      <SportsSection liveItems={byCategory("মাঠে ময়দানে")} />
       <EntertainmentSection liveItems={byCategory("বিনোদন")} />
       <CategoryTrioSection
         columns={[
@@ -153,7 +154,7 @@ function HomeSections({
           },
         ]}
       />
-      <LifestyleSection liveItems={byCategory("লাইফ স্টাইল")} />
+      <LifestyleSection liveItems={byCategory("লাইফ স্টাইল")} liveAds={liveAds} />
       <IslamicLifeSection liveItems={byCategory("ইসলাম ও জীবন")} />
       <CategoryTrioSection
         columns={[
@@ -185,7 +186,6 @@ function HomeSections({
           },
         ]}
       />
-      <ShortsSection liveShorts={liveMedia.shorts} />
       <PhotoGallerySection liveAlbums={liveMedia.photos} />
       <VideoSection liveVideos={liveMedia.videos} />
     </main>

@@ -3,6 +3,8 @@ export type AdSlotKey =
   | "home-sidebar-1"
   | "home-sidebar-2"
   | "home-sidebar-3"
+  | "home-lifestyle-1"
+  | "home-lifestyle-2"
   | "article-inline"
   | "article-sidebar";
 
@@ -37,6 +39,18 @@ export const AD_SLOTS: AdSlotMeta[] = [
     label: "হোমপেজ সাইডবার ৩ / উইজেট",
     sizeHint: "৩০০ × ১৫০+",
     description: "হোমপেজের ডান সাইডবারের নিচের নমনীয় বিজ্ঞাপন বা উইজেট স্পেস",
+  },
+  {
+    key: "home-lifestyle-1",
+    label: "লাইফ স্টাইল সাইডবার ১",
+    sizeHint: "৩০০ × ২৫০",
+    description: "হোমপেজের লাইফ স্টাইল সেকশনের ডান পাশে ১ম বিজ্ঞাপন",
+  },
+  {
+    key: "home-lifestyle-2",
+    label: "লাইফ স্টাইল সাইডবার ২",
+    sizeHint: "৩০০ × ২৫০",
+    description: "হোমপেজের লাইফ স্টাইল সেকশনের ডান পাশে ২য় বিজ্ঞাপন",
   },
   {
     key: "article-inline",

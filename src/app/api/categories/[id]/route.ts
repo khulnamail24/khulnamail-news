@@ -67,7 +67,20 @@ export async function PATCH(
     const $set: Record<string, unknown> = {};
 
     if ("name" in body && typeof body.name === "string" && body.name.trim()) {
-      $set.name = body.name.trim();
+      const nextName = body.name.trim();
+      if (nextName !== existing.name) {
+        const nameTaken = await CategoryNav.exists({
+          name: nextName,
+          _id: { $ne: existing._id },
+        });
+        if (nameTaken) {
+          return NextResponse.json(
+            { error: "এই নামের আরেকটি ক্যাটাগরি ইতিমধ্যেই রয়েছে।" },
+            { status: 409, headers: NO_STORE_HEADERS }
+          );
+        }
+      }
+      $set.name = nextName;
     }
 
     if ("slug" in body && typeof body.slug === "string" && body.slug.trim()) {
