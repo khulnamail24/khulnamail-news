@@ -354,9 +354,17 @@ export default function Navbar() {
 
   return (
     <>
-      {/* Top White Masthead */}
-      <header className="w-full border-b border-slate-200 bg-white transition-colors dark:border-slate-800 dark:bg-[#161a22]">
-        <div className="mx-auto max-w-[1440px] px-4 py-3 sm:px-6 lg:px-8 lg:py-5">
+      {/* Top White Masthead with Halftone Dotted World Map */}
+      <header className="relative w-full border-b border-slate-200 bg-white transition-colors dark:border-slate-800 dark:bg-[#161a22]">
+        <div
+          className="pointer-events-none absolute inset-0 overflow-hidden"
+          aria-hidden="true"
+        >
+          <div className="absolute inset-0 bg-[url('/images/header-dot-map.svg')] bg-cover bg-center bg-no-repeat opacity-[0.42] dark:opacity-[0.22]" />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.68)_0%,rgba(255,255,255,0.18)_48%,rgba(255,255,255,0)_78%)] dark:bg-[radial-gradient(ellipse_at_center,rgba(22,26,34,0.72)_0%,rgba(22,26,34,0.18)_50%,rgba(22,26,34,0)_80%)]" />
+        </div>
+
+        <div className="relative z-10 mx-auto max-w-[1440px] px-4 py-3 sm:px-6 lg:px-8 lg:py-5">
           {/* Desktop 3-Column Masthead */}
           <div className="hidden lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-6">
             {/* Left: Menu + Search + Date */}

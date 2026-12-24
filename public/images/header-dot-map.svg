@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 220" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="kmDotGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1EA8A1" />
+      <stop offset="35%" stop-color="#149184" />
+      <stop offset="65%" stop-color="#0D7E67" />
+      <stop offset="100%" stop-color="#1EA8A1" />
+    </linearGradient>
+
+    <pattern id="kmDotPattern" width="7" height="7" patternUnits="userSpaceOnUse">
+      <circle cx="3.5" cy="3.5" r="1.85" fill="url(#kmDotGrad)" />
+    </pattern>
+
+    <mask id="kmWorldMask">
+      <rect width="1440" height="220" fill="#000" />
+      <g fill="#fff">
+        <!-- North America -->
+        <path d="M55,22 L118,14 L188,18 L242,32 L272,56 L295,66 L328,72 L345,88 L322,102 L292,104 L268,118 L252,135 L235,134 L218,118 L195,118 L178,105 L148,96 L112,78 L80,68 L48,54 Z" />
+        <!-- Central America -->
+        <path d="M228,128 L252,134 L274,148 L292,155 L284,162 L262,154 L240,142 Z" />
+        <!-- South America -->
+        <path d="M288,156 L332,150 L368,164 L394,188 L382,218 L345,220 L312,210 L294,182 Z" />
+        <!-- Greenland -->
+        <path d="M368,10 L432,6 L458,20 L446,42 L412,48 L384,36 Z" />
+        <!-- Iceland / UK -->
+        <path d="M522,42 L542,38 L550,48 L532,54 Z" />
+        <path d="M568,66 L584,60 L592,76 L576,82 Z" />
+        <!-- Europe -->
+        <path d="M582,84 L615,74 L648,64 L682,42 L722,28 L762,32 L788,52 L772,78 L742,88 L715,96 L685,102 L646,104 L608,102 L586,96 Z" />
+        <!-- Scandinavia -->
+        <path d="M645,18 L688,10 L728,16 L718,36 L688,44 L662,48 L644,36 Z" />
+        <!-- Africa -->
+        <path d="M578,112 L632,106 L692,110 L732,126 L758,152 L744,184 L718,216 L662,218 L632,192 L608,166 L568,150 L558,132 Z" />
+        <!-- Madagascar -->
+        <path d="M768,186 L782,176 L788,202 L772,212 Z" />
+        <!-- Middle East -->
+        <path d="M742,102 L796,94 L842,108 L852,134 L818,152 L778,144 L748,128 Z" />
+        <!-- Russia & Central Asia -->
+        <path d="M775,26 L852,16 L948,12 L1052,16 L1158,24 L1254,32 L1312,48 L1284,72 L1236,88 L1194,104 L1144,108 L1088,106 L1028,104 L972,108 L924,104 L868,96 L812,86 L778,66 Z" />
+        <!-- India & South Asia -->
+        <path d="M928,108 L978,106 L1008,124 L992,158 L972,184 L952,166 L934,138 Z" />
+        <!-- East Asia & Southeast Asia -->
+        <path d="M1006,104 L1068,102 L1138,108 L1182,118 L1164,142 L1128,156 L1084,162 L1052,176 L1028,164 L1018,138 Z" />
+        <!-- Japan -->
+        <path d="M1218,92 L1236,84 L1246,102 L1232,122 L1218,118 Z" />
+        <!-- Indonesia / Philippines -->
+        <path d="M1126,168 L1178,164 L1224,174 L1216,186 L1168,182 L1132,178 Z" />
+        <!-- Australia -->
+        <path d="M1182,190 L1258,182 L1328,194 L1358,216 L1288,220 L1202,218 Z" />
+      </g>
+    </mask>
+  </defs>
+
+  <rect width="1440" height="220" fill="url(#kmDotPattern)" mask="url(#kmWorldMask)" />
+</svg>

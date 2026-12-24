@@ -75,9 +75,17 @@ export default function Footer() {
         aria-hidden="true"
       />
 
-      {/* Main Footer Content */}
-      <div className="border-t border-slate-200 bg-[#F7F9F7] dark:border-slate-800 dark:bg-[#141820]">
-        <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
+      {/* Main Footer Content with Halftone Dotted World Map */}
+      <div className="relative overflow-hidden border-t border-slate-200 bg-[#F7F9F7] dark:border-slate-800 dark:bg-[#141820]">
+        <div
+          className="pointer-events-none absolute inset-0 overflow-hidden"
+          aria-hidden="true"
+        >
+          <div className="absolute inset-0 bg-[url('/images/header-dot-map.svg')] bg-cover bg-center bg-no-repeat opacity-[0.34] dark:opacity-[0.18]" />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(247,249,247,0.72)_0%,rgba(247,249,247,0.32)_55%,rgba(247,249,247,0.08)_100%)] dark:bg-[radial-gradient(ellipse_at_center,rgba(20,24,32,0.75)_0%,rgba(20,24,32,0.35)_55%,rgba(20,24,32,0.1)_100%)]" />
+        </div>
+
+        <div className="relative z-10 mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
           <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-12">
             {/* Column 1: Brand & Office Info */}
             <div className="lg:col-span-4">
