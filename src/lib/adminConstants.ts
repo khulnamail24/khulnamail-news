@@ -35,11 +35,15 @@ export const ADMIN_KHULNA_DISTRICTS: string[] = [
   "নড়াইল",
 ];
 
-export const ADMIN_SECTIONS: Array<{ value: string; label: string }> = [
-  { value: "general", label: "সাধারণ সংবাদ" },
-  { value: "lead", label: "প্রধান সংবাদ (Lead)" },
-  { value: "featured", label: "ফিচার্ড গ্রিড" },
-  { value: "latest", label: "সর্বশেষ / ব্রেকিং" },
+export const ADMIN_SECTIONS: Array<{
+  value: string;
+  label: string;
+  labelEn: string;
+}> = [
+  { value: "general", label: "সাধারণ সংবাদ", labelEn: "General News" },
+  { value: "lead", label: "প্রধান সংবাদ (Lead)", labelEn: "Lead Story" },
+  { value: "featured", label: "ফিচার্ড গ্রিড", labelEn: "Featured Grid" },
+  { value: "latest", label: "সর্বশেষ / ব্রেকিং", labelEn: "Latest / Breaking" },
 ];
 
 export const REPORTER_PRESETS: string[] = [

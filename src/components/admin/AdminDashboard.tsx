@@ -13,6 +13,10 @@ import {
   type DragEvent,
   type KeyboardEvent,
 } from "react";
+import {
+  AdminLangToggle,
+  useAdminLang,
+} from "@/components/admin/AdminLangContext";
 import AdsManagerPanel from "@/components/admin/AdsManagerPanel";
 import CategoriesNavPanel from "@/components/admin/CategoriesNavPanel";
 import ClassicRichEditor, {
@@ -28,7 +32,6 @@ import {
   ADMIN_SECTIONS,
   QUICK_TAGS,
   formatBytes,
-  formatDateShort,
   slugifyHeadline,
 } from "@/lib/adminConstants";
 import { parseJsonSafe, uploadImageSmart } from "@/lib/clientUpload";
@@ -55,6 +58,7 @@ type PostStatusFilter = "all" | "published" | "draft";
 interface AdminArticle {
   _id?: string;
   slug: string;
+  secondaryTitle?: string;
   title: string;
   category: string;
   categoryHref: string;
@@ -107,6 +111,7 @@ interface Notice {
 
 interface EditorFormState {
   originalSlug: string | null;
+  secondaryTitle: string;
   title: string;
   slug: string;
   slugEditedManually: boolean;
@@ -180,6 +185,7 @@ function addSavedReporterHistory(value: string): string[] {
 
 const EMPTY_FORM: EditorFormState = {
   originalSlug: null,
+  secondaryTitle: "",
   title: "",
   slug: "",
   slugEditedManually: false,
@@ -197,11 +203,6 @@ const EMPTY_FORM: EditorFormState = {
   tags: [],
   isPublished: true,
 };
-
-function toBengaliNumber(num: number): string {
-  const digits = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
-  return String(num).replace(/\d/g, (d) => digits[Number(d)] ?? d);
-}
 
 function mapUniqueEditorCategories(
   items?: Array<{
@@ -226,6 +227,7 @@ function mapUniqueEditorCategories(
 export default function AdminDashboard() {
   const router = useRouter();
   const { data: session, status } = useSession();
+  const { lang, t, fmtNum, fmtDate } = useAdminLang();
   const hasLoadedRef = useRef(false);
 
   const authChecking = status === "loading" || status === "unauthenticated";
@@ -234,10 +236,10 @@ export default function AdminDashboard() {
   const userRole = session?.user?.role || "admin";
   const roleLabel =
     userRole === "admin"
-      ? "অ্যাডমিন"
+      ? t("Admin", "অ্যাডমিন")
       : userRole === "editor"
-        ? "সম্পাদক"
-        : "প্রতিবেদক";
+        ? t("Editor", "সম্পাদক")
+        : t("Reporter", "প্রতিবেদক");
 
   const [view, setView] = useState<AdminView>("dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -523,6 +525,7 @@ export default function AdminDashboard() {
 
     setForm({
       originalSlug: article.slug,
+      secondaryTitle: article.secondaryTitle ?? "",
       title: article.title,
       slug: article.slug,
       slugEditedManually: true,
@@ -578,6 +581,7 @@ export default function AdminDashboard() {
                   ...prev,
                   body: (full.paragraphs ?? []).join("\n\n"),
                   contentHtml: loadedHtml,
+                  secondaryTitle: full.secondaryTitle ?? prev.secondaryTitle,
                   quote: full.quote ?? prev.quote,
                   reporter: full.reporter ?? prev.reporter,
                 }
@@ -772,6 +776,7 @@ export default function AdminDashboard() {
     }
 
     const payload = {
+      secondaryTitle: form.secondaryTitle.trim() || null,
       title: form.title.trim(),
       slug: form.originalSlug
         ? undefined
@@ -780,6 +785,11 @@ export default function AdminDashboard() {
       categoryHref: form.categoryHref,
       district: form.category === "খুলনাঞ্চল" ? form.district : null,
       section: form.section,
+      ...(form.originalSlug &&
+      form.section !== "lead" &&
+      form.section !== "featured"
+        ? { homeOrder: null }
+        : {}),
       image: form.image.trim(),
       imageFileId: form.imageFileId.trim() || null,
       imageAlt: form.title.trim(),
@@ -1032,7 +1042,7 @@ export default function AdminDashboard() {
         <div className="flex flex-col items-center gap-3 text-center">
           <div className="h-9 w-9 animate-spin border-4 border-brand-green border-t-transparent" />
           <p className="text-[15px] font-semibold text-[#1d2327]">
-            অ্যাডমিন প্যানেল যাচাই হচ্ছে...
+            {t("Verifying admin session...", "অ্যাডমিন প্যানেল যাচাই হচ্ছে...")}
           </p>
         </div>
       </div>
@@ -1040,18 +1050,22 @@ export default function AdminDashboard() {
   }
 
   const navItems: Array<{ id: AdminView; label: string; icon: string }> = [
-    { id: "dashboard", label: "ড্যাশবোর্ড", icon: "⌂" },
-    { id: "posts", label: "সব সংবাদ", icon: "▤" },
-    { id: "editor", label: "নতুন যোগ করুন", icon: "＋" },
-    { id: "categories", label: "ক্যাটাগরি ও নেভবার", icon: "☰" },
-    { id: "reorder", label: "রিঅর্ডার", icon: "⇅" },
-    { id: "shorts", label: "শর্টস", icon: "▶" },
-    { id: "photos", label: "ফটো", icon: "⊞" },
-    { id: "videos", label: "ভিডিও", icon: "▷" },
-    { id: "ads", label: "বিজ্ঞাপন", icon: "◫" },
-    { id: "media", label: "মিডিয়া লাইব্রেরি", icon: "▣" },
+    { id: "dashboard", label: t("Dashboard", "ড্যাশবোর্ড"), icon: "⌂" },
+    { id: "posts", label: t("All Posts", "সব সংবাদ"), icon: "▤" },
+    { id: "editor", label: t("Add New", "নতুন যোগ করুন"), icon: "＋" },
+    {
+      id: "categories",
+      label: t("Categories & Navbar", "ক্যাটাগরি ও নেভবার"),
+      icon: "☰",
+    },
+    { id: "reorder", label: t("Reorder", "রিঅর্ডার"), icon: "⇅" },
+    { id: "shorts", label: t("Shorts", "শর্টস"), icon: "▶" },
+    { id: "photos", label: t("Photos", "ফটো"), icon: "⊞" },
+    { id: "videos", label: t("Videos", "ভিডিও"), icon: "▷" },
+    { id: "ads", label: t("Ads", "বিজ্ঞাপন"), icon: "◫" },
+    { id: "media", label: t("Media Library", "মিডিয়া লাইব্রেরি"), icon: "▣" },
     ...(userRole === "admin"
-      ? [{ id: "users" as const, label: "ইউজার", icon: "👤" }]
+      ? [{ id: "users" as const, label: t("Users", "ইউজার"), icon: "👤" }]
       : []),
   ];
 
@@ -1063,7 +1077,7 @@ export default function AdminDashboard() {
           <button
             type="button"
             onClick={() => setSidebarOpen((prev) => !prev)}
-            aria-label="মেনু টগল"
+            aria-label={t("Toggle menu", "মেনু টগল")}
             className="flex h-8 w-8 items-center justify-center border border-white/20 text-lg hover:bg-white/10 lg:hidden"
           >
             ☰
@@ -1076,7 +1090,9 @@ export default function AdminDashboard() {
           >
             <span className="inline-block h-3 w-3 bg-brand-red" />
             <span className="inline-block -ml-2 h-3 w-3 bg-brand-green" />
-            <span className="text-[15px] sm:text-[16px]">খুলনা মেইল</span>
+            <span className="text-[15px] sm:text-[16px]">
+              {t("Khulna Mail", "খুলনা মেইল")}
+            </span>
           </button>
 
           <span className="hidden text-white/25 sm:inline">|</span>
@@ -1086,7 +1102,7 @@ export default function AdminDashboard() {
             onClick={openNewPostEditor}
             className="hidden items-center gap-1 bg-brand-green px-2.5 py-1 text-[13px] font-semibold text-white transition hover:bg-brand-green-deep sm:flex"
           >
-            + নতুন সংবাদ
+            {t("+ Add News", "+ নতুন সংবাদ")}
           </button>
 
           <Link
@@ -1095,14 +1111,16 @@ export default function AdminDashboard() {
             rel="noopener noreferrer"
             className="hidden items-center gap-1 px-2 py-1 text-[13px] text-slate-200 transition hover:text-emerald-300 md:flex"
           >
-            সাইট দেখুন ↗
+            {t("View Site ↗", "সাইট দেখুন ↗")}
           </Link>
         </div>
 
-        <div className="flex items-center gap-3 text-[13px]">
+        <div className="flex items-center gap-2.5 text-[13px] sm:gap-3">
+          <AdminLangToggle variant="dark" />
           <span className="hidden items-center gap-2 text-slate-300 sm:flex">
             <span>
-              স্বাগতম, <strong className="text-white">{adminUser}</strong>
+              {t("Welcome,", "স্বাগতম,")}{" "}
+              <strong className="text-white">{adminUser}</strong>
             </span>
             <span className="bg-brand-green px-2 py-0.5 text-[11px] font-bold text-white">
               {roleLabel}
@@ -1113,7 +1131,7 @@ export default function AdminDashboard() {
             onClick={handleLogout}
             className="cursor-pointer border border-white/25 px-2.5 py-1 font-semibold text-white transition hover:border-brand-red hover:bg-brand-red"
           >
-            লগআউট
+            {t("Logout", "লগআউট")}
           </button>
         </div>
       </header>
@@ -1144,11 +1162,14 @@ export default function AdminDashboard() {
               />
             </div>
             <p className="mt-2 text-center text-[11.5px] font-medium text-slate-400">
-              নিউজরুম কন্ট্রোল প্যানেল
+              {t("Newsroom Control Panel", "নিউজরুম কন্ট্রোল প্যানেল")}
             </p>
           </div>
 
-          <nav aria-label="অ্যাডমিন নেভিগেশন" className="py-2">
+          <nav
+            aria-label={t("Admin Navigation", "অ্যাডমিন নেভিগেশন")}
+            className="py-2"
+          >
             {navItems.map((item) => {
               const isActive = view === item.id;
               return (
@@ -1192,7 +1213,7 @@ export default function AdminDashboard() {
               rel="noopener noreferrer"
               className="flex w-full items-center justify-center gap-1.5 border border-white/20 px-3 py-2 text-[13px] font-semibold text-slate-200 transition hover:border-emerald-400 hover:text-white"
             >
-              ওয়েবসাইট দেখুন ↗
+              {t("Visit Website ↗", "ওয়েবসাইট দেখুন ↗")}
             </Link>
           </div>
         </aside>
@@ -1226,10 +1247,13 @@ export default function AdminDashboard() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h1 className="text-[24px] font-bold text-[#1d2327]">
-                    ড্যাশবোর্ড
+                    {t("Dashboard", "ড্যাশবোর্ড")}
                   </h1>
                   <p className="text-[13.5px] text-[#50575e]">
-                    খুলনা মেইল-এর নিউজরুম সারসংক্ষেপ ও দ্রুত প্রকাশনা কেন্দ্র
+                    {t(
+                      "Khulna Mail newsroom overview & quick publishing hub",
+                      "খুলনা মেইল-এর নিউজরুম সারসংক্ষেপ ও দ্রুত প্রকাশনা কেন্দ্র"
+                    )}
                   </p>
                 </div>
                 <button
@@ -1237,7 +1261,7 @@ export default function AdminDashboard() {
                   onClick={openNewPostEditor}
                   className="cursor-pointer bg-brand-green px-4 py-2 text-[14.5px] font-bold text-white transition hover:bg-brand-green-deep"
                 >
-                  + নতুন সংবাদ লিখুন
+                  {t("+ Add New Post", "+ নতুন সংবাদ লিখুন")}
                 </button>
               </div>
 
@@ -1245,34 +1269,34 @@ export default function AdminDashboard() {
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                 <div className="border border-[#c3c4c7] border-t-4 border-t-[#1d2327] bg-white p-4">
                   <p className="text-[13px] font-semibold text-[#50575e]">
-                    মোট সংবাদ (ডাটাবেজ)
+                    {t("Total Posts (DB)", "মোট সংবাদ (ডাটাবেজ)")}
                   </p>
                   <p className="mt-1 text-[28px] font-bold text-[#1d2327]">
-                    {toBengaliNumber(counts.total)}
+                    {fmtNum(counts.total)}
                   </p>
                 </div>
                 <div className="border border-[#c3c4c7] border-t-4 border-t-brand-green bg-white p-4">
                   <p className="text-[13px] font-semibold text-[#50575e]">
-                    প্রকাশিত সংবাদ
+                    {t("Published", "প্রকাশিত সংবাদ")}
                   </p>
                   <p className="mt-1 text-[28px] font-bold text-brand-green">
-                    {toBengaliNumber(counts.published)}
+                    {fmtNum(counts.published)}
                   </p>
                 </div>
                 <div className="border border-[#c3c4c7] border-t-4 border-t-brand-red bg-white p-4">
                   <p className="text-[13px] font-semibold text-[#50575e]">
-                    খসড়া (Draft)
+                    {t("Drafts", "খসড়া (Draft)")}
                   </p>
                   <p className="mt-1 text-[28px] font-bold text-brand-red">
-                    {toBengaliNumber(counts.draft)}
+                    {fmtNum(counts.draft)}
                   </p>
                 </div>
                 <div className="border border-[#c3c4c7] border-t-4 border-t-[#2271b1] bg-white p-4">
                   <p className="text-[13px] font-semibold text-[#50575e]">
-                    মিডিয়া ফাইল (ImageKit)
+                    {t("Media Files (ImageKit)", "মিডিয়া ফাইল (ImageKit)")}
                   </p>
                   <p className="mt-1 text-[28px] font-bold text-[#1d2327]">
-                    {toBengaliNumber(mediaFiles.length)}
+                    {fmtNum(mediaFiles.length)}
                   </p>
                 </div>
               </div>
@@ -1281,7 +1305,7 @@ export default function AdminDashboard() {
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
                 <div className="border border-[#c3c4c7] bg-white">
                   <div className="border-b border-[#c3c4c7] px-4 py-2.5 font-bold text-[#1d2327]">
-                    সিস্টেম স্ট্যাটাস
+                    {t("System Status", "সিস্টেম স্ট্যাটাস")}
                   </div>
                   <div className="space-y-3 p-4 text-[14px]">
                     <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
@@ -1294,10 +1318,13 @@ export default function AdminDashboard() {
                         }`}
                       >
                         {health === null
-                          ? "যাচাই হচ্ছে..."
+                          ? t("Checking...", "যাচাই হচ্ছে...")
                           : health.mongodb.connected
-                            ? `সংযুক্ত (${health.mongodb.dbName || "DB"})`
-                            : "সংযোগ বিচ্ছিন্ন"}
+                            ? t(
+                                `Connected (${health.mongodb.dbName || "DB"})`,
+                                `সংযুক্ত (${health.mongodb.dbName || "DB"})`
+                              )
+                            : t("Disconnected", "সংযোগ বিচ্ছিন্ন")}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
@@ -1310,10 +1337,10 @@ export default function AdminDashboard() {
                         }`}
                       >
                         {health === null
-                          ? "যাচাই হচ্ছে..."
+                          ? t("Checking...", "যাচাই হচ্ছে...")
                           : health.imagekit.reachable
-                            ? "সক্রিয়"
-                            : "সমস্যা রয়েছে"}
+                            ? t("Active", "সক্রিয়")
+                            : t("Issue Detected", "সমস্যা রয়েছে")}
                       </span>
                     </div>
                   </div>
@@ -1321,17 +1348,29 @@ export default function AdminDashboard() {
 
                 <div className="border border-[#c3c4c7] bg-white">
                   <div className="border-b border-[#c3c4c7] px-4 py-2.5 font-bold text-[#1d2327]">
-                    দ্রুত সংবাদ প্রকাশের নিয়ম (WordPress-এর মতো)
+                    {t(
+                      "Quick Publishing Guide",
+                      "দ্রুত সংবাদ প্রকাশের নিয়ম (WordPress-এর মতো)"
+                    )}
                   </div>
                   <ol className="list-decimal space-y-1.5 px-8 py-4 text-[14px] text-[#3c434a]">
                     <li>
-                      <strong>নতুন যোগ করুন</strong> বাটনে ক্লিক করে শিরোনাম ও মূল খবর লিখুন।
+                      {t(
+                        "Click Add New to enter the headline and story body.",
+                        "নতুন যোগ করুন বাটনে ক্লিক করে শিরোনাম ও মূল খবর লিখুন।"
+                      )}
                     </li>
                     <li>
-                      ডান পাশ থেকে <strong>বিভাগ</strong> ও <strong>ফিচার্ড ইমেজ</strong> আপলোড করুন।
+                      {t(
+                        "Select Category (or ★ Top News) and upload a Featured Image on the right.",
+                        "ডান পাশ থেকে বিভাগ ও ফিচার্ড ইমেজ আপলোড করুন।"
+                      )}
                     </li>
                     <li>
-                      সবুজ <strong>প্রকাশ করুন</strong> বাটনে ক্লিক করলেই সংবাদটি লাইভ হবে!
+                      {t(
+                        "Click Publish to make the article live immediately!",
+                        "সবুজ প্রকাশ করুন বাটনে ক্লিক করলেই সংবাদটি লাইভ হবে!"
+                      )}
                     </li>
                   </ol>
                 </div>
@@ -1341,34 +1380,45 @@ export default function AdminDashboard() {
               <div className="border border-[#c3c4c7] bg-white">
                 <div className="flex items-center justify-between border-b border-[#c3c4c7] px-4 py-2.5">
                   <h2 className="font-bold text-[#1d2327]">
-                    সর্বশেষ যোগ করা সংবাদ
+                    {t("Recent Posts", "সর্বশেষ যোগ করা সংবাদ")}
                   </h2>
                   <button
                     type="button"
                     onClick={() => setView("posts")}
                     className="cursor-pointer text-[13px] font-semibold text-brand-green hover:text-brand-red"
                   >
-                    সব সংবাদ দেখুন »
+                    {t("View All Posts »", "সব সংবাদ দেখুন »")}
                   </button>
                 </div>
 
                 {articles.length === 0 ? (
                   <div className="p-8 text-center text-[14px] text-[#50575e]">
                     {articlesLoading
-                      ? "লোড হচ্ছে..."
-                      : "ডাটাবেজে এখনো কোনো সংবাদ যোগ করা হয়নি। \"+ নতুন সংবাদ লিখুন\" বাটনে ক্লিক করে শুরু করুন।"}
+                      ? t("Loading...", "লোড হচ্ছে...")
+                      : t(
+                          'No posts in database yet. Click "+ Add New Post" to get started.',
+                          'ডাটাবেজে এখনো কোনো সংবাদ যোগ করা হয়নি। "+ নতুন সংবাদ লিখুন" বাটনে ক্লিক করে শুরু করুন।'
+                        )}
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-[14px]">
                       <thead className="border-b border-[#c3c4c7] bg-[#f6f7f7] text-[13px] text-[#50575e]">
                         <tr>
-                          <th className="px-4 py-2 font-semibold">শিরোনাম</th>
-                          <th className="px-4 py-2 font-semibold">বিভাগ</th>
-                          <th className="px-4 py-2 font-semibold">অবস্থা</th>
-                          <th className="px-4 py-2 font-semibold">তারিখ</th>
+                          <th className="px-4 py-2 font-semibold">
+                            {t("Title", "শিরোনাম")}
+                          </th>
+                          <th className="px-4 py-2 font-semibold">
+                            {t("Category", "বিভাগ")}
+                          </th>
+                          <th className="px-4 py-2 font-semibold">
+                            {t("Status", "অবস্থা")}
+                          </th>
+                          <th className="px-4 py-2 font-semibold">
+                            {t("Date", "তারিখ")}
+                          </th>
                           <th className="px-4 py-2 text-right font-semibold">
-                            অ্যাকশন
+                            {t("Actions", "অ্যাকশন")}
                           </th>
                         </tr>
                       </thead>
@@ -1390,11 +1440,13 @@ export default function AdminDashboard() {
                                     : "bg-amber-100 text-amber-800"
                                 }`}
                               >
-                                {item.isPublished ? "প্রকাশিত" : "খসড়া"}
+                                {item.isPublished
+                                  ? t("Published", "প্রকাশিত")
+                                  : t("Draft", "খসড়া")}
                               </span>
                             </td>
                             <td className="whitespace-nowrap px-4 py-2.5 text-[13px] text-[#50575e]">
-                              {formatDateShort(item.createdAt)}
+                              {fmtDate(item.createdAt)}
                             </td>
                             <td className="whitespace-nowrap px-4 py-2.5 text-right">
                               <button
@@ -1402,7 +1454,7 @@ export default function AdminDashboard() {
                                 onClick={() => openEditPostEditor(item)}
                                 className="mr-3 cursor-pointer text-[13px] font-semibold text-brand-green hover:underline"
                               >
-                                এডিট
+                                {t("Edit", "এডিট")}
                               </button>
                               {item.isPublished && (
                                 <Link
@@ -1410,7 +1462,7 @@ export default function AdminDashboard() {
                                   target="_blank"
                                   className="text-[13px] font-semibold text-[#2271b1] hover:underline"
                                 >
-                                  দেখুন ↗
+                                  {t("View ↗", "দেখুন ↗")}
                                 </Link>
                               )}
                             </td>
@@ -1429,14 +1481,14 @@ export default function AdminDashboard() {
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h1 className="text-[24px] font-bold text-[#1d2327]">
-                  সব সংবাদ
+                  {t("All Posts", "সব সংবাদ")}
                 </h1>
                 <button
                   type="button"
                   onClick={openNewPostEditor}
                   className="cursor-pointer bg-brand-green px-3.5 py-2 text-[14px] font-bold text-white transition hover:bg-brand-green-deep"
                 >
-                  + নতুন যোগ করুন
+                  {t("+ Add New", "+ নতুন যোগ করুন")}
                 </button>
               </div>
 
@@ -1445,13 +1497,17 @@ export default function AdminDashboard() {
                 <div className="flex flex-wrap items-center gap-2 text-[14px]">
                   {(
                     [
-                      { id: "all", label: "সব", count: counts.total },
+                      { id: "all", label: t("All", "সব"), count: counts.total },
                       {
                         id: "published",
-                        label: "প্রকাশিত",
+                        label: t("Published", "প্রকাশিত"),
                         count: counts.published,
                       },
-                      { id: "draft", label: "খসড়া", count: counts.draft },
+                      {
+                        id: "draft",
+                        label: t("Draft", "খসড়া"),
+                        count: counts.draft,
+                      },
                     ] as const
                   ).map((tab, idx) => (
                     <span key={tab.id} className="flex items-center gap-2">
@@ -1468,7 +1524,7 @@ export default function AdminDashboard() {
                             : "text-[#50575e] hover:text-brand-red"
                         }`}
                       >
-                        {tab.label} ({toBengaliNumber(tab.count)})
+                        {tab.label} ({fmtNum(tab.count)})
                       </button>
                     </span>
                   ))}
@@ -1476,7 +1532,7 @@ export default function AdminDashboard() {
 
                 <div className="flex flex-wrap items-center gap-2">
                   <select
-                    aria-label="বিভাগ ফিল্টার"
+                    aria-label={t("Filter by category", "বিভাগ ফিল্টার")}
                     value={categoryFilter}
                     onChange={(e) => {
                       setCategoryFilter(e.target.value);
@@ -1484,7 +1540,10 @@ export default function AdminDashboard() {
                     }}
                     className="border border-[#8c8f94] bg-white px-2.5 py-1.5 text-[14px] text-[#1d2327] outline-none focus:border-brand-green"
                   >
-                    <option value="">সব বিভাগ</option>
+                    <option value="">{t("All Categories", "সব বিভাগ")}</option>
+                    <option value="টপ নিউজ">
+                      {t("★ Top News (Top 10)", "★ টপ নিউজ (শীর্ষ ১০)")}
+                    </option>
                     {editorCategories.map((cat, idx) => (
                       <option key={`${cat.label}-${idx}`} value={cat.label}>
                         {cat.label}
@@ -1501,7 +1560,7 @@ export default function AdminDashboard() {
                         void loadArticles({ q: searchQuery });
                       }
                     }}
-                    placeholder="সংবাদ খুঁজুন..."
+                    placeholder={t("Search posts...", "সংবাদ খুঁজুন...")}
                     className="w-[180px] border border-[#8c8f94] bg-white px-2.5 py-1.5 text-[14px] outline-none focus:border-brand-green sm:w-[220px]"
                   />
 
@@ -1510,7 +1569,7 @@ export default function AdminDashboard() {
                     onClick={() => void loadArticles({ q: searchQuery })}
                     className="cursor-pointer border border-brand-green bg-white px-3 py-1.5 text-[13.5px] font-semibold text-brand-green transition hover:bg-brand-green hover:text-white"
                   >
-                    খুঁজুন
+                    {t("Search", "খুঁজুন")}
                   </button>
                 </div>
               </div>
@@ -1522,12 +1581,20 @@ export default function AdminDashboard() {
                     <thead className="border-b border-[#c3c4c7] bg-[#f6f7f7] text-[13px] text-[#50575e]">
                       <tr>
                         <th className="w-[82px] px-3 py-2.5 font-semibold">
-                          ছবি
+                          {t("Image", "ছবি")}
                         </th>
-                        <th className="px-3 py-2.5 font-semibold">শিরোনাম</th>
-                        <th className="px-3 py-2.5 font-semibold">বিভাগ</th>
-                        <th className="px-3 py-2.5 font-semibold">অবস্থা</th>
-                        <th className="px-3 py-2.5 font-semibold">তারিখ</th>
+                        <th className="px-3 py-2.5 font-semibold">
+                          {t("Title", "শিরোনাম")}
+                        </th>
+                        <th className="px-3 py-2.5 font-semibold">
+                          {t("Category", "বিভাগ")}
+                        </th>
+                        <th className="px-3 py-2.5 font-semibold">
+                          {t("Status", "অবস্থা")}
+                        </th>
+                        <th className="px-3 py-2.5 font-semibold">
+                          {t("Date", "তারিখ")}
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
@@ -1537,7 +1604,7 @@ export default function AdminDashboard() {
                             colSpan={5}
                             className="px-4 py-10 text-center text-[#50575e]"
                           >
-                            সংবাদ তালিকা লোড হচ্ছে...
+                            {t("Loading posts...", "সংবাদ তালিকা লোড হচ্ছে...")}
                           </td>
                         </tr>
                       ) : articles.length === 0 ? (
@@ -1546,7 +1613,7 @@ export default function AdminDashboard() {
                             colSpan={5}
                             className="px-4 py-10 text-center text-[#50575e]"
                           >
-                            কোনো সংবাদ পাওয়া যায়নি।
+                            {t("No posts found.", "কোনো সংবাদ পাওয়া যায়নি।")}
                           </td>
                         </tr>
                       ) : (
@@ -1574,13 +1641,30 @@ export default function AdminDashboard() {
                               >
                                 {article.title}
                               </button>
+                              {(article.section === "lead" ||
+                                article.section === "featured" ||
+                                typeof article.homeOrder === "number") && (
+                                <span
+                                  className={`ml-2 inline-block px-1.5 py-0.5 text-[11px] font-bold text-white align-middle ${
+                                    article.section === "lead" ||
+                                    article.homeOrder === 1
+                                      ? "bg-brand-red"
+                                      : "bg-brand-green"
+                                  }`}
+                                >
+                                  {article.section === "lead" ||
+                                  article.homeOrder === 1
+                                    ? t("★ Lead", "★ লিড")
+                                    : t("Top News", "টপ নিউজ")}
+                                </span>
+                              )}
                               <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[12.5px]">
                                 <button
                                   type="button"
                                   onClick={() => openEditPostEditor(article)}
                                   className="cursor-pointer font-semibold text-brand-green hover:underline"
                                 >
-                                  এডিট
+                                  {t("Edit", "এডিট")}
                                 </button>
                                 <button
                                   type="button"
@@ -1589,10 +1673,10 @@ export default function AdminDashboard() {
                                   className="cursor-pointer font-semibold text-amber-700 hover:underline disabled:opacity-50"
                                 >
                                   {togglingSlug === article.slug
-                                    ? "আপডেট হচ্ছে..."
+                                    ? t("Updating...", "আপডেট হচ্ছে...")
                                     : article.isPublished
-                                      ? "খসড়া করুন"
-                                      : "প্রকাশ করুন"}
+                                      ? t("Move to Draft", "খসড়া করুন")
+                                      : t("Publish", "প্রকাশ করুন")}
                                 </button>
                                 {article.isPublished && (
                                   <Link
@@ -1600,7 +1684,7 @@ export default function AdminDashboard() {
                                     target="_blank"
                                     className="font-semibold text-[#2271b1] hover:underline"
                                   >
-                                    দেখুন ↗
+                                    {t("View ↗", "দেখুন ↗")}
                                   </Link>
                                 )}
                                 <button
@@ -1610,8 +1694,8 @@ export default function AdminDashboard() {
                                   className="cursor-pointer font-semibold text-brand-red hover:underline disabled:opacity-50"
                                 >
                                   {deletingSlug === article.slug
-                                    ? "মুছে ফেলা হচ্ছে..."
-                                    : "মুছুন"}
+                                    ? t("Deleting...", "মুছে ফেলা হচ্ছে...")
+                                    : t("Delete", "মুছুন")}
                                 </button>
                               </div>
                             </td>
@@ -1621,7 +1705,7 @@ export default function AdminDashboard() {
                               </div>
                               {article.district && (
                                 <div className="text-[12px] text-[#50575e]">
-                                  জেলা: {article.district}
+                                  {t("District:", "জেলা:")} {article.district}
                                 </div>
                               )}
                             </td>
@@ -1633,11 +1717,13 @@ export default function AdminDashboard() {
                                     : "bg-amber-100 text-amber-800"
                                 }`}
                               >
-                                {article.isPublished ? "প্রকাশিত" : "খসড়া"}
+                                {article.isPublished
+                                  ? t("Published", "প্রকাশিত")
+                                  : t("Draft", "খসড়া")}
                               </span>
                             </td>
                             <td className="whitespace-nowrap px-3 py-3 text-[13px] text-[#50575e]">
-                              {formatDateShort(article.createdAt)}
+                              {fmtDate(article.createdAt)}
                             </td>
                           </tr>
                         ))
@@ -1654,7 +1740,9 @@ export default function AdminDashboard() {
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h1 className="text-[24px] font-bold text-[#1d2327]">
-                  {form.originalSlug ? "সংবাদ এডিট করুন" : "নতুন সংবাদ যোগ করুন"}
+                  {form.originalSlug
+                    ? t("Edit Post", "সংবাদ এডিট করুন")
+                    : t("Add New Post", "নতুন সংবাদ যোগ করুন")}
                 </h1>
                 <div className="flex items-center gap-2">
                   {form.originalSlug && (
@@ -1663,7 +1751,7 @@ export default function AdminDashboard() {
                       onClick={openNewPostEditor}
                       className="cursor-pointer border border-[#8c8f94] bg-white px-3 py-1.5 text-[13.5px] font-semibold text-[#1d2327] hover:border-brand-green hover:text-brand-green"
                     >
-                      + নতুন লিখুন
+                      {t("+ New Post", "+ নতুন লিখুন")}
                     </button>
                   )}
                   <button
@@ -1671,7 +1759,7 @@ export default function AdminDashboard() {
                     onClick={() => setView("posts")}
                     className="cursor-pointer border border-[#8c8f94] bg-white px-3 py-1.5 text-[13.5px] font-semibold text-[#1d2327] hover:bg-slate-50"
                   >
-                    ← সব সংবাদে ফিরে যান
+                    {t("← Back to All Posts", "← সব সংবাদে ফিরে যান")}
                   </button>
                 </div>
               </div>
@@ -1679,8 +1767,21 @@ export default function AdminDashboard() {
               <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_325px]">
                 {/* LEFT COLUMN (~70%): Title, Slug, Body, Quote, Reporter */}
                 <div className="min-w-0 space-y-4">
-                  {/* Headline Input */}
-                  <div>
+                  {/* Secondary Title & Headline Inputs */}
+                  <div className="space-y-2.5">
+                    <input
+                      type="text"
+                      aria-label="Secondary Title"
+                      value={form.secondaryTitle}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          secondaryTitle: e.target.value,
+                        }))
+                      }
+                      placeholder="Enter secondary title here"
+                      className="w-full border border-[#8c8f94] bg-white px-4 py-2 text-[15px] font-medium text-[#1d2327] placeholder:text-slate-400 outline-none transition focus:border-brand-green focus:ring-1 focus:ring-brand-green sm:text-[16px]"
+                    />
                     <input
                       type="text"
                       value={form.title}
@@ -1695,13 +1796,18 @@ export default function AdminDashboard() {
                               : slugifyHeadline(val),
                         }));
                       }}
-                      placeholder="এখানে সংবাদের শিরোনাম লিখুন..."
+                      placeholder={t(
+                        "Enter news headline here...",
+                        "এখানে সংবাদের শিরোনাম লিখুন..."
+                      )}
                       className="w-full border border-[#8c8f94] bg-white px-4 py-3 text-[20px] font-bold text-[#1d2327] placeholder:font-medium placeholder:text-slate-400 outline-none transition focus:border-brand-green focus:ring-1 focus:ring-brand-green sm:text-[22px]"
                     />
 
                     {/* Permalink Preview */}
                     <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[13px] text-[#50575e]">
-                      <span className="font-semibold">স্থায়ী লিঙ্ক:</span>
+                      <span className="font-semibold">
+                        {t("Permalink:", "স্থায়ী লিঙ্ক:")}
+                      </span>
                       <span className="text-slate-500">/news/</span>
                       {form.originalSlug ? (
                         <span className="font-mono text-[12.5px] text-brand-green">
@@ -1728,7 +1834,10 @@ export default function AdminDashboard() {
                   {/* WordPress Classic TinyMCE Rich Editor */}
                   {loadingArticleBody && (
                     <div className="border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] font-semibold text-amber-800">
-                      সংবাদের পূর্ণ বিবরণ ডাটাবেজ থেকে লোড হচ্ছে...
+                      {t(
+                        "Loading full article content from database...",
+                        "সংবাদের পূর্ণ বিবরণ ডাটাবেজ থেকে লোড হচ্ছে..."
+                      )}
                     </div>
                   )}
                   <ClassicRichEditor
@@ -1743,6 +1852,7 @@ export default function AdminDashboard() {
                       setMediaPickerOpen(true);
                       if (mediaFiles.length === 0) void loadMedia();
                     }}
+                    secondaryTitle={form.secondaryTitle}
                     title={form.title}
                     category={form.category}
                     district={form.district}
@@ -1755,7 +1865,7 @@ export default function AdminDashboard() {
                   {/* Pull Quote Metabox */}
                   <div className="border border-[#c3c4c7] bg-white">
                     <div className="border-b border-[#c3c4c7] px-4 py-2 text-[14px] font-bold text-[#1d2327]">
-                      বিশেষ উদ্ধৃতি (Pull Quote — ঐচ্ছিক)
+                      {t("Pull Quote (Optional)", "বিশেষ উদ্ধৃতি (Pull Quote — ঐচ্ছিক)")}
                     </div>
                     <div className="p-3.5">
                       <textarea
@@ -1764,7 +1874,10 @@ export default function AdminDashboard() {
                         onChange={(e) =>
                           setForm((prev) => ({ ...prev, quote: e.target.value }))
                         }
-                        placeholder="সংবাদের মধ্যে হাইলাইট করে দেখানোর মতো কোনো বক্তব্য থাকলে এখানে লিখুন..."
+                        placeholder={t(
+                          "Optional highlighted quote from the story...",
+                          "সংবাদের মধ্যে হাইলাইট করে দেখানোর মতো কোনো বক্তব্য থাকলে এখানে লিখুন..."
+                        )}
                         className="w-full border border-[#c3c4c7] px-3 py-2 text-[14.5px] outline-none focus:border-brand-green"
                       />
                     </div>
@@ -1777,7 +1890,7 @@ export default function AdminDashboard() {
                   {/* Metabox 1: প্রকাশনা (Publish) */}
                   <div className="border border-[#c3c4c7] bg-white">
                     <div className="border-b border-[#c3c4c7] px-4 py-2.5 text-[14.5px] font-bold text-[#1d2327]">
-                      প্রকাশনা
+                      {t("Publish", "প্রকাশনা")}
                     </div>
                     <div className="space-y-3 p-4 text-[14px]">
                       <div>
@@ -1785,7 +1898,7 @@ export default function AdminDashboard() {
                           htmlFor="post-status"
                           className="mb-1 block text-[13px] font-semibold text-[#50575e]"
                         >
-                          অবস্থা
+                          {t("Status", "অবস্থা")}
                         </label>
                         <select
                           id="post-status"
@@ -1798,8 +1911,12 @@ export default function AdminDashboard() {
                           }
                           className="w-full border border-[#8c8f94] bg-white px-2.5 py-1.5 text-[14px] outline-none focus:border-brand-green"
                         >
-                          <option value="published">প্রকাশিত (Published)</option>
-                          <option value="draft">খসড়া (Draft)</option>
+                          <option value="published">
+                            {t("Published", "প্রকাশিত (Published)")}
+                          </option>
+                          <option value="draft">
+                            {t("Draft", "খসড়া (Draft)")}
+                          </option>
                         </select>
                       </div>
 
@@ -1808,7 +1925,7 @@ export default function AdminDashboard() {
                           htmlFor="post-section"
                           className="mb-1 block text-[13px] font-semibold text-[#50575e]"
                         >
-                          হোমপেজ সেকশন
+                          {t("Homepage Section", "হোমপেজ সেকশন")}
                         </label>
                         <select
                           id="post-section"
@@ -1823,7 +1940,7 @@ export default function AdminDashboard() {
                         >
                           {ADMIN_SECTIONS.map((sec) => (
                             <option key={sec.value} value={sec.value}>
-                              {sec.label}
+                              {lang === "en" ? sec.labelEn : sec.label}
                             </option>
                           ))}
                         </select>
@@ -1836,7 +1953,7 @@ export default function AdminDashboard() {
                             target="_blank"
                             className="inline-block text-[13px] font-semibold text-[#2271b1] hover:underline"
                           >
-                            প্রকাশিত সংবাদটি দেখুন ↗
+                            {t("View Published Post ↗", "প্রকাশিত সংবাদটি দেখুন ↗")}
                           </Link>
                         </div>
                       )}
@@ -1849,7 +1966,7 @@ export default function AdminDashboard() {
                         onClick={() => void handleSaveArticle(false)}
                         className="cursor-pointer border border-[#8c8f94] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#1d2327] transition hover:border-brand-red hover:text-brand-red disabled:opacity-50"
                       >
-                        খসড়া সেভ
+                        {t("Save Draft", "খসড়া সেভ")}
                       </button>
 
                       <button
@@ -1859,10 +1976,10 @@ export default function AdminDashboard() {
                         className="cursor-pointer bg-brand-green px-4 py-1.5 text-[14px] font-bold text-white transition hover:bg-brand-green-deep disabled:opacity-60"
                       >
                         {saving
-                          ? "সংরক্ষণ হচ্ছে..."
+                          ? t("Saving...", "সংরক্ষণ হচ্ছে...")
                           : form.originalSlug
-                            ? "আপডেট করুন"
-                            : "প্রকাশ করুন"}
+                            ? t("Update", "আপডেট করুন")
+                            : t("Publish", "প্রকাশ করুন")}
                       </button>
                     </div>
                   </div>
@@ -1871,11 +1988,15 @@ export default function AdminDashboard() {
                   <div className="border border-[#c3c4c7] bg-white">
                     <div className="flex items-center justify-between border-b border-[#c3c4c7] px-4 py-2.5">
                       <span className="text-[14.5px] font-bold text-[#1d2327]">
-                        প্রতিবেদক (News Author Title)
+                        {t("News Author Title", "প্রতিবেদক (News Author Title)")}
                       </span>
                       <button
                         type="button"
-                        aria-label={authorBoxOpen ? "বক্স গুটিয়ে রাখুন" : "বক্স খুলুন"}
+                        aria-label={
+                          authorBoxOpen
+                            ? t("Collapse box", "বক্স গুটিয়ে রাখুন")
+                            : t("Expand box", "বক্স খুলুন")
+                        }
                         aria-expanded={authorBoxOpen}
                         onClick={() => setAuthorBoxOpen((prev) => !prev)}
                         className="cursor-pointer px-1 text-[12px] text-[#50575e] transition hover:text-[#1d2327]"
@@ -1889,7 +2010,7 @@ export default function AdminDashboard() {
                           htmlFor="news-author-title"
                           className="block text-[13px] font-semibold text-[#50575e]"
                         >
-                          News Author Title
+                          {t("Author / Desk Title", "News Author Title")}
                         </label>
                         <input
                           id="news-author-title"
@@ -1906,7 +2027,10 @@ export default function AdminDashboard() {
                               reporter: val,
                             }));
                           }}
-                          placeholder="যেমন: নিজস্ব প্রতিবেদক, ঢাকা / নিজস্ব প্রতিবেদক, খুলনা"
+                          placeholder={t(
+                            "e.g. নিজস্ব প্রতিবেদক, ঢাকা / Staff Correspondent",
+                            "যেমন: নিজস্ব প্রতিবেদক, ঢাকা / নিজস্ব প্রতিবেদক, খুলনা"
+                          )}
                           className="w-full border border-[#8c8f94] bg-white px-3 py-2 text-[14px] text-[#1d2327] outline-none focus:border-brand-green focus:ring-1 focus:ring-brand-green"
                         />
                         <datalist id="saved-news-author-titles">
@@ -1921,8 +2045,79 @@ export default function AdminDashboard() {
                   {/* Metabox 2: বিভাগ (Categories) */}
                   <div className="border border-[#c3c4c7] bg-white">
                     <div className="border-b border-[#c3c4c7] px-4 py-2.5 text-[14.5px] font-bold text-[#1d2327]">
-                      বিভাগ নির্বাচন
+                      {t("Categories", "বিভাগ নির্বাচন")}
                     </div>
+
+                    {/* Top News (Lead + 9 Featured Grid) quick selector */}
+                    <div className="border-b border-[#c3c4c7] bg-red-50/60 px-4 py-3 text-[14px]">
+                      <label className="flex cursor-pointer items-start gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={
+                            form.section === "lead" ||
+                            form.section === "featured"
+                          }
+                          onChange={(e) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              section: e.target.checked
+                                ? prev.section === "lead"
+                                  ? "lead"
+                                  : "featured"
+                                : "general",
+                            }))
+                          }
+                          className="mt-1 accent-brand-red"
+                        />
+                        <span>
+                          <span className="block font-bold text-brand-red">
+                            {t("★ Top News", "★ টপ নিউজ")}
+                          </span>
+                          <span className="block text-[12px] text-[#50575e]">
+                            {t(
+                              "Shows in Lead & Top 10 news grid",
+                              "লিড ও শীর্ষ ১০ সংবাদে দেখাবে"
+                            )}
+                          </span>
+                        </span>
+                      </label>
+
+                      {(form.section === "lead" ||
+                        form.section === "featured") && (
+                        <div className="mt-2.5 flex flex-wrap gap-1.5 pl-6">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setForm((prev) => ({ ...prev, section: "lead" }))
+                            }
+                            className={`cursor-pointer border px-2.5 py-1 text-[12px] font-bold transition ${
+                              form.section === "lead"
+                                ? "border-brand-red bg-brand-red text-white"
+                                : "border-[#c3c4c7] bg-white text-[#1d2327] hover:border-brand-red"
+                            }`}
+                          >
+                            {t("★ Main Lead (1st)", "★ প্রধান লিড (১ম)")}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setForm((prev) => ({
+                                ...prev,
+                                section: "featured",
+                              }))
+                            }
+                            className={`cursor-pointer border px-2.5 py-1 text-[12px] font-bold transition ${
+                              form.section === "featured"
+                                ? "border-brand-green bg-brand-green text-white"
+                                : "border-[#c3c4c7] bg-white text-[#1d2327] hover:border-brand-green"
+                            }`}
+                          >
+                            {t("Remaining 9 (Top Grid)", "বাকি ৯টি (শীর্ষ গ্রিড)")}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
                     <div className="max-h-[240px] space-y-1.5 overflow-y-auto px-4 py-3 text-[14px]">
                       {editorCategories.map((cat, idx) => (
                         <label
@@ -1961,7 +2156,7 @@ export default function AdminDashboard() {
                           htmlFor="khulna-district"
                           className="mb-1 block text-[13px] font-bold text-brand-green-deep"
                         >
-                          জেলা নির্বাচন করুন (খুলনা বিভাগ)
+                          {t("Select District (Khulna Division)", "জেলা নির্বাচন করুন (খুলনা বিভাগ)")}
                         </label>
                         <select
                           id="khulna-district"
@@ -1987,7 +2182,7 @@ export default function AdminDashboard() {
                   {/* Metabox 3: ফিচার্ড ইমেজ (ImageKit Upload + Picker) */}
                   <div className="border border-[#c3c4c7] bg-white">
                     <div className="border-b border-[#c3c4c7] px-4 py-2.5 text-[14.5px] font-bold text-[#1d2327]">
-                      ফিচার্ড ইমেজ
+                      {t("Featured Image", "ফিচার্ড ইমেজ")}
                     </div>
                     <div className="space-y-3 p-4">
                       {form.image ? (
@@ -1995,7 +2190,7 @@ export default function AdminDashboard() {
                           <div className="relative aspect-[16/10] w-full overflow-hidden border border-slate-200 bg-slate-100">
                             <Image
                               src={form.image}
-                              alt={form.title || "ফিচার্ড ছবি"}
+                              alt={form.title || t("Featured image", "ফিচার্ড ছবি")}
                               fill
                               sizes="300px"
                               className="object-cover object-center"
@@ -2007,7 +2202,7 @@ export default function AdminDashboard() {
                               onClick={() => featuredInputRef.current?.click()}
                               className="cursor-pointer font-semibold text-brand-green hover:underline"
                             >
-                              পরিবর্তন করুন
+                              {t("Change", "পরিবর্তন করুন")}
                             </button>
                             <button
                               type="button"
@@ -2020,7 +2215,7 @@ export default function AdminDashboard() {
                               }
                               className="cursor-pointer font-semibold text-brand-red hover:underline"
                             >
-                              ছবি সরান
+                              {t("Remove Image", "ছবি সরান")}
                             </button>
                           </div>
                         </div>
@@ -2042,11 +2237,14 @@ export default function AdminDashboard() {
                           <span className="text-[24px]">📷</span>
                           <p className="mt-1.5 text-[13.5px] font-bold text-[#1d2327]">
                             {imageUploading
-                              ? "ImageKit-এ আপলোড হচ্ছে..."
-                              : "ছবি ড্র্যাগ করে ছাড়ুন বা ক্লিক করুন"}
+                              ? t("Uploading to ImageKit...", "ImageKit-এ আপলোড হচ্ছে...")
+                              : t(
+                                  "Drag & drop image or click to upload",
+                                  "ছবি ড্র্যাগ করে ছাড়ুন বা ক্লিক করুন"
+                                )}
                           </p>
                           <p className="mt-0.5 text-[12px] text-[#50575e]">
-                            JPG, PNG, WebP (সর্বোচ্চ ১০ MB)
+                            {t("JPG, PNG, WebP (max 10 MB)", "JPG, PNG, WebP (সর্বোচ্চ ১০ MB)")}
                           </p>
                         </div>
                       )}
@@ -2070,7 +2268,7 @@ export default function AdminDashboard() {
                         }}
                         className="w-full cursor-pointer border border-[#2271b1] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#2271b1] transition hover:bg-[#2271b1] hover:text-white"
                       >
-                        মিডিয়া লাইব্রেরি থেকে বাছুন
+                        {t("Choose from Media Library", "মিডিয়া লাইব্রেরি থেকে বাছুন")}
                       </button>
 
                       <div>
@@ -2078,7 +2276,7 @@ export default function AdminDashboard() {
                           htmlFor="image-caption"
                           className="mb-1 block text-[12.5px] font-semibold text-[#50575e]"
                         >
-                          ছবির ক্যাপশন
+                          {t("Image Caption", "ছবির ক্যাপশন")}
                         </label>
                         <input
                           id="image-caption"
@@ -2100,7 +2298,7 @@ export default function AdminDashboard() {
                   {/* Metabox 4: ট্যাগ (Tags) */}
                   <div className="border border-[#c3c4c7] bg-white">
                     <div className="border-b border-[#c3c4c7] px-4 py-2.5 text-[14.5px] font-bold text-[#1d2327]">
-                      ট্যাগ
+                      {t("Tags", "ট্যাগ")}
                     </div>
                     <div className="space-y-3 p-4">
                       <div className="flex gap-1.5">
@@ -2109,7 +2307,7 @@ export default function AdminDashboard() {
                           value={tagInput}
                           onChange={(e) => setTagInput(e.target.value)}
                           onKeyDown={handleTagKeyDown}
-                          placeholder="ট্যাগ লিখে Enter চাপুন"
+                          placeholder={t("Type a tag & press Enter", "ট্যাগ লিখে Enter চাপুন")}
                           className="min-w-0 flex-1 border border-[#c3c4c7] px-2.5 py-1.5 text-[13.5px] outline-none focus:border-brand-green"
                         />
                         <button
@@ -2117,7 +2315,7 @@ export default function AdminDashboard() {
                           onClick={() => addTag(tagInput)}
                           className="cursor-pointer border border-brand-green bg-white px-2.5 py-1.5 text-[13px] font-semibold text-brand-green hover:bg-brand-green hover:text-white"
                         >
-                          যোগ করুন
+                          {t("Add", "যোগ করুন")}
                         </button>
                       </div>
 
@@ -2133,7 +2331,7 @@ export default function AdminDashboard() {
                                 type="button"
                                 onClick={() => removeTag(tag)}
                                 className="cursor-pointer text-brand-red hover:font-bold"
-                                aria-label={`${tag} সরান`}
+                                aria-label={t(`Remove ${tag}`, `${tag} সরান`)}
                               >
                                 ×
                               </button>
@@ -2144,7 +2342,7 @@ export default function AdminDashboard() {
 
                       <div>
                         <p className="mb-1 text-[12px] font-medium text-[#50575e]">
-                          জনপ্রিয় ট্যাগ (এক ক্লিকে যোগ করুন):
+                          {t("Quick Tags (click to add):", "জনপ্রিয় ট্যাগ (এক ক্লিকে যোগ করুন):")}
                         </p>
                         <div className="flex flex-wrap gap-1">
                           {QUICK_TAGS.map((qt) => (
@@ -2233,10 +2431,13 @@ export default function AdminDashboard() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h1 className="text-[24px] font-bold text-[#1d2327]">
-                    মিডিয়া লাইব্রেরি
+                    {t("Media Library", "মিডিয়া লাইব্রেরি")}
                   </h1>
                   <p className="text-[13.5px] text-[#50575e]">
-                    ImageKit CDN-এ সংরক্ষিত সকল ছবির তালিকা
+                    {t(
+                      "All images stored in ImageKit CDN",
+                      "ImageKit CDN-এ সংরক্ষিত সকল ছবির তালিকা"
+                    )}
                   </p>
                 </div>
 
@@ -2247,14 +2448,16 @@ export default function AdminDashboard() {
                     onClick={() => mediaPageInputRef.current?.click()}
                     className="cursor-pointer bg-brand-green px-4 py-2 text-[14px] font-bold text-white transition hover:bg-brand-green-deep disabled:opacity-60"
                   >
-                    {mediaUploading ? "আপলোড হচ্ছে..." : "+ নতুন ছবি আপলোড"}
+                    {mediaUploading
+                      ? t("Uploading...", "আপলোড হচ্ছে...")
+                      : t("+ Upload New Image", "+ নতুন ছবি আপলোড")}
                   </button>
                   <button
                     type="button"
                     onClick={() => void loadMedia()}
                     className="cursor-pointer border border-[#8c8f94] bg-white px-3 py-2 text-[13.5px] font-semibold text-[#1d2327] hover:bg-slate-50"
                   >
-                    রিফ্রেশ
+                    {t("Refresh", "রিফ্রেশ")}
                   </button>
                 </div>
 
@@ -2271,11 +2474,14 @@ export default function AdminDashboard() {
 
               {mediaLoading ? (
                 <div className="border border-[#c3c4c7] bg-white p-10 text-center text-[14px] text-[#50575e]">
-                  মিডিয়া লাইব্রেরি লোড হচ্ছে...
+                  {t("Loading media library...", "মিডিয়া লাইব্রেরি লোড হচ্ছে...")}
                 </div>
               ) : mediaFiles.length === 0 ? (
                 <div className="border border-[#c3c4c7] bg-white p-10 text-center text-[14px] text-[#50575e]">
-                  ImageKit-এ এখনো কোনো ছবি আপলোড করা হয়নি।
+                  {t(
+                    "No images uploaded to ImageKit yet.",
+                    "ImageKit-এ এখনো কোনো ছবি আপলোড করা হয়নি।"
+                  )}
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
@@ -2314,7 +2520,9 @@ export default function AdminDashboard() {
                             onClick={() => void handleCopyUrl(file.url)}
                             className="cursor-pointer font-semibold text-[#2271b1] hover:underline"
                           >
-                            {copiedUrl === file.url ? "কপি হয়েছে ✓" : "লিঙ্ক কপি"}
+                            {copiedUrl === file.url
+                              ? t("Copied ✓", "কপি হয়েছে ✓")
+                              : t("Copy URL", "লিঙ্ক কপি")}
                           </button>
                           <div className="flex items-center gap-2">
                             <button
@@ -2328,12 +2536,15 @@ export default function AdminDashboard() {
                                 setView("editor");
                                 showNotice(
                                   "success",
-                                  "ছবিটি এডিটরের ফিচার্ড ইমেজ হিসেবে বসানো হয়েছে।"
+                                  t(
+                                    "Image set as Featured Image in editor.",
+                                    "ছবিটি এডিটরের ফিচার্ড ইমেজ হিসেবে বসানো হয়েছে।"
+                                  )
                                 );
                               }}
                               className="cursor-pointer font-semibold text-brand-green hover:underline"
                             >
-                              ব্যবহার
+                              {t("Use", "ব্যবহার")}
                             </button>
                             <button
                               type="button"
@@ -2341,7 +2552,9 @@ export default function AdminDashboard() {
                               onClick={() => void handleDeleteMedia(file)}
                               className="cursor-pointer font-semibold text-brand-red hover:underline disabled:opacity-50"
                             >
-                              {deletingFileId === file.fileId ? "মুছছে..." : "মুছুন"}
+                              {deletingFileId === file.fileId
+                                ? t("Deleting...", "মুছছে...")
+                                : t("Delete", "মুছুন")}
                             </button>
                           </div>
                         </div>
@@ -2368,8 +2581,14 @@ export default function AdminDashboard() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c3c4c7] px-5 py-3">
               <h2 className="text-[17px] font-bold text-[#1d2327]">
                 {mediaPickerMode === "inline"
-                  ? "Add Media — সংবাদের ভেতরে ছবি যোগ করুন"
-                  : "মিডিয়া লাইব্রেরি থেকে ফিচার্ড ইমেজ বাছুন"}
+                  ? t(
+                      "Add Media — Insert image into story",
+                      "Add Media — সংবাদের ভেতরে ছবি যোগ করুন"
+                    )
+                  : t(
+                      "Choose Featured Image from Media Library",
+                      "মিডিয়া লাইব্রেরি থেকে ফিচার্ড ইমেজ বাছুন"
+                    )}
               </h2>
               <div className="flex items-center gap-2">
                 <button
@@ -2379,8 +2598,8 @@ export default function AdminDashboard() {
                   className="cursor-pointer bg-brand-green px-3 py-1.5 text-[13px] font-bold text-white transition hover:bg-brand-green-deep disabled:opacity-60"
                 >
                   {modalUploading
-                    ? "আপলোড হচ্ছে..."
-                    : "+ নতুন ছবি আপলোড করে বসান"}
+                    ? t("Uploading...", "আপলোড হচ্ছে...")
+                    : t("+ Upload & Insert", "+ নতুন ছবি আপলোড করে বসান")}
                 </button>
                 <input
                   ref={modalUploadInputRef}
@@ -2395,7 +2614,7 @@ export default function AdminDashboard() {
                   type="button"
                   onClick={() => setMediaPickerOpen(false)}
                   className="cursor-pointer px-2 py-1 text-[18px] text-[#50575e] hover:text-brand-red"
-                  aria-label="বন্ধ করুন"
+                  aria-label={t("Close", "বন্ধ করুন")}
                 >
                   ✕
                 </button>
@@ -2405,11 +2624,14 @@ export default function AdminDashboard() {
             <div className="flex-1 overflow-y-auto p-5">
               {mediaLoading ? (
                 <div className="py-12 text-center text-[14px] text-[#50575e]">
-                  ছবি লোড হচ্ছে...
+                  {t("Loading images...", "ছবি লোড হচ্ছে...")}
                 </div>
               ) : mediaFiles.length === 0 ? (
                 <div className="py-12 text-center text-[14px] text-[#50575e]">
-                  মিডিয়া লাইব্রেরিতে এখনো কোনো ছবি নেই। উপরের সবুজ বাটনে ক্লিক করে আপলোড করুন।
+                  {t(
+                    "No images in media library yet. Click the green button above to upload.",
+                    "মিডিয়া লাইব্রেরিতে এখনো কোনো ছবি নেই। উপরের সবুজ বাটনে ক্লিক করে আপলোড করুন।"
+                  )}
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">

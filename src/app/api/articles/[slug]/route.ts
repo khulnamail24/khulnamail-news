@@ -26,7 +26,12 @@ const REQUIRED_STRING_FIELDS = [
   "publishedAt",
 ] as const;
 
-const OPTIONAL_STRING_FIELDS = ["district", "quote", "imageFileId"] as const;
+const OPTIONAL_STRING_FIELDS = [
+  "secondaryTitle",
+  "district",
+  "quote",
+  "imageFileId",
+] as const;
 
 function safeDecode(value: string): string {
   try {
@@ -205,6 +210,62 @@ export async function PATCH(
 
     if ("isPublished" in body && typeof body.isPublished === "boolean") {
       $set.isPublished = body.isPublished;
+    }
+
+    if ("homeOrder" in body) {
+      if (body.homeOrder === null) {
+        $unset.homeOrder = 1;
+      } else if (
+        typeof body.homeOrder === "number" &&
+        Number.isFinite(body.homeOrder)
+      ) {
+        $set.homeOrder = body.homeOrder;
+      }
+    }
+
+    const nextSection =
+      typeof $set.section === "string" ? $set.section : existing.section;
+    const sectionChanged =
+      typeof $set.section === "string" && $set.section !== existing.section;
+    const willBePublished =
+      typeof $set.isPublished === "boolean"
+        ? $set.isPublished
+        : existing.isPublished;
+
+    if (
+      nextSection === "lead" &&
+      willBePublished &&
+      (sectionChanged || existing.homeOrder !== 1)
+    ) {
+      await Article.updateMany(
+        { _id: { $ne: existing._id }, homeOrder: { $gte: 1 } },
+        { $inc: { homeOrder: 1 } }
+      );
+      await Article.updateMany(
+        { _id: { $ne: existing._id }, section: "lead" },
+        { $set: { section: "featured" } }
+      );
+      $set.homeOrder = 1;
+      delete $unset.homeOrder;
+    } else if (
+      nextSection === "featured" &&
+      willBePublished &&
+      typeof existing.homeOrder !== "number" &&
+      typeof $set.homeOrder !== "number"
+    ) {
+      await Article.updateMany(
+        { _id: { $ne: existing._id }, homeOrder: { $gte: 2 } },
+        { $inc: { homeOrder: 1 } }
+      );
+      $set.homeOrder = 2;
+      delete $unset.homeOrder;
+    } else if (
+      sectionChanged &&
+      nextSection !== "lead" &&
+      nextSection !== "featured" &&
+      typeof $set.homeOrder !== "number"
+    ) {
+      $unset.homeOrder = 1;
     }
 
     const updateDoc: Record<string, unknown> = {};

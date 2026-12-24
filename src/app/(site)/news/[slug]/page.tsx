@@ -123,7 +123,12 @@ async function ArticleMainContent({
         )}
       </div>
 
-      {/* Headline */}
+      {/* Secondary Title & Headline */}
+      {article.secondaryTitle && (
+        <p className="mb-1.5 text-[16px] font-bold leading-[1.4] text-brand-red sm:text-[18px]">
+          {article.secondaryTitle}
+        </p>
+      )}
       <h1 className="text-[26px] font-bold leading-[1.32] text-[#141715] dark:text-white sm:text-[32px] xl:text-[36px]">
         {article.title}
       </h1>

@@ -58,6 +58,7 @@ export async function getLiveOrStaticArticle(
     if (doc) {
       return {
         slug: doc.slug,
+        secondaryTitle: doc.secondaryTitle || undefined,
         title: doc.title,
         category: doc.category,
         categoryHref: doc.categoryHref || "/#top",

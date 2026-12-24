@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { formatDateShort } from "@/lib/adminConstants";
+import { useAdminLang } from "@/components/admin/AdminLangContext";
 import type { UserRole } from "@/models/User";
 
 interface ManagedUser {
@@ -26,25 +26,26 @@ interface UsersManagerPanelProps {
   onUnauthorized: () => void;
 }
 
-const ROLE_META: Record<UserRole, { label: string; badgeClass: string }> = {
+const ROLE_META: Record<
+  UserRole,
+  { label: string; labelEn: string; badgeClass: string }
+> = {
   admin: {
     label: "অ্যাডমিনিস্ট্রেটর",
+    labelEn: "Administrator",
     badgeClass: "bg-brand-red text-white",
   },
   editor: {
     label: "সম্পাদক (Editor)",
+    labelEn: "Editor",
     badgeClass: "bg-brand-green text-white",
   },
   reporter: {
     label: "প্রতিবেদক (Reporter)",
+    labelEn: "Reporter",
     badgeClass: "bg-[#2271b1] text-white",
   },
 };
-
-function toBengaliNumber(num: number): string {
-  const digits = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
-  return String(num).replace(/\d/g, (d) => digits[Number(d)] ?? d);
-}
 
 function generateStrongPassword(): string {
   const chars =
@@ -65,6 +66,7 @@ export default function UsersManagerPanel({
   onNotice,
   onUnauthorized,
 }: UsersManagerPanelProps) {
+  const { lang, t, fmtNum, fmtDate } = useAdminLang();
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [counts, setCounts] = useState<UserCounts>({
     total: 0,
@@ -98,17 +100,24 @@ export default function UsersManagerPanel({
         error?: string;
       };
       if (!res.ok) {
-        onNotice("error", data.error || "ইউজারের তালিকা লোড করা যায়নি।");
+        onNotice(
+          "error",
+          data.error ||
+            t("Failed to load user list.", "ইউজারের তালিকা লোড করা যায়নি।")
+        );
         return;
       }
       setUsers(data.users ?? []);
       if (data.counts) setCounts(data.counts);
     } catch {
-      onNotice("error", "সার্ভারের সাথে সংযোগ বিচ্ছিন্ন হয়েছে।");
+      onNotice(
+        "error",
+        t("Lost connection to server.", "সার্ভারের সাথে সংযোগ বিচ্ছিন্ন হয়েছে।")
+      );
     } finally {
       setLoading(false);
     }
-  }, [onNotice, onUnauthorized]);
+  }, [onNotice, onUnauthorized, t]);
 
   useEffect(() => {
     let active = true;
@@ -161,21 +170,36 @@ export default function UsersManagerPanel({
 
   async function handleSubmit() {
     if (!name.trim()) {
-      onNotice("error", "অনুগ্রহ করে ইউজারের নাম লিখুন।");
+      onNotice("error", t("Please enter the user's name.", "অনুগ্রহ করে ইউজারের নাম লিখুন।"));
       return;
     }
 
     if (!editingUser) {
       if (!email.trim()) {
-        onNotice("error", "অনুগ্রহ করে ইউজারের ইমেইল লিখুন।");
+        onNotice(
+          "error",
+          t("Please enter the user's email.", "অনুগ্রহ করে ইউজারের ইমেইল লিখুন।")
+        );
         return;
       }
       if (password.length < 6) {
-        onNotice("error", "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।");
+        onNotice(
+          "error",
+          t(
+            "Password must be at least 6 characters.",
+            "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।"
+          )
+        );
         return;
       }
     } else if (password && password.length < 6) {
-      onNotice("error", "নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।");
+      onNotice(
+        "error",
+        t(
+          "New password must be at least 6 characters.",
+          "নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।"
+        )
+      );
       return;
     }
 
@@ -214,20 +238,32 @@ export default function UsersManagerPanel({
 
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
-        onNotice("error", data.error || "ইউজার সংরক্ষণ করা যায়নি।");
+        onNotice(
+          "error",
+          data.error || t("Failed to save user.", "ইউজার সংরক্ষণ করা যায়নি।")
+        );
         return;
       }
 
       onNotice(
         "success",
         editingUser
-          ? "ইউজারের তথ্য সফলভাবে আপডেট হয়েছে!"
-          : `নতুন ইউজার "${name.trim()}" সফলভাবে যুক্ত হয়েছে! এখন তিনি ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করতে পারবেন।`
+          ? t("User updated successfully!", "ইউজারের তথ্য সফলভাবে আপডেট হয়েছে!")
+          : t(
+              `User "${name.trim()}" created! They can now sign in with email & password.`,
+              `নতুন ইউজার "${name.trim()}" সফলভাবে যুক্ত হয়েছে! এখন তিনি ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করতে পারবেন।`
+            )
       );
       resetForm();
       await loadUsers();
     } catch {
-      onNotice("error", "সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি।");
+      onNotice(
+        "error",
+        t(
+          "Could not connect to server.",
+          "সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি।"
+        )
+      );
     } finally {
       setSaving(false);
     }
@@ -247,14 +283,21 @@ export default function UsersManagerPanel({
       }
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
-        onNotice("error", data.error || "ইউজারের অবস্থা পরিবর্তন করা যায়নি।");
+        onNotice(
+          "error",
+          data.error ||
+            t(
+              "Failed to change user status.",
+              "ইউজারের অবস্থা পরিবর্তন করা যায়নি।"
+            )
+        );
         return;
       }
       onNotice(
         "success",
         !user.isActive
-          ? `"${user.name}"-কে পুনরায় সক্রিয় করা হয়েছে।`
-          : `"${user.name}"-এর অ্যাকাউন্ট বন্ধ করা হয়েছে।`
+          ? t(`"${user.name}" has been reactivated.`, `"${user.name}"-কে পুনরায় সক্রিয় করা হয়েছে।`)
+          : t(`"${user.name}" account has been disabled.`, `"${user.name}"-এর অ্যাকাউন্ট বন্ধ করা হয়েছে।`)
       );
       await loadUsers();
     } finally {
@@ -264,7 +307,10 @@ export default function UsersManagerPanel({
 
   async function handleDelete(user: ManagedUser) {
     const confirmed = window.confirm(
-      `আপনি কি নিশ্চিতভাবে "${user.name}" (${user.email}) ইউজারটিকে মুছে ফেলতে চান?`
+      t(
+        `Are you sure you want to delete "${user.name}" (${user.email})?`,
+        `আপনি কি নিশ্চিতভাবে "${user.name}" (${user.email}) ইউজারটিকে মুছে ফেলতে চান?`
+      )
     );
     if (!confirmed) return;
 
@@ -277,11 +323,20 @@ export default function UsersManagerPanel({
       }
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
-        onNotice("error", data.error || "ইউজারটি মুছে ফেলা যায়নি।");
+        onNotice(
+          "error",
+          data.error || t("Failed to delete user.", "ইউজারটি মুছে ফেলা যায়নি।")
+        );
         return;
       }
       if (editingUser?._id === user._id) resetForm();
-      onNotice("success", `"${user.name}" ইউজারটি সফলভাবে মুছে ফেলা হয়েছে।`);
+      onNotice(
+        "success",
+        t(
+          `"${user.name}" deleted successfully.`,
+          `"${user.name}" ইউজারটি সফলভাবে মুছে ফেলা হয়েছে।`
+        )
+      );
       await loadUsers();
     } finally {
       setBusyId(null);
@@ -293,31 +348,40 @@ export default function UsersManagerPanel({
       {/* Header */}
       <div>
         <h1 className="text-[24px] font-bold text-[#1d2327]">
-          ইউজার ব্যবস্থাপনা
+          {t("User Management", "ইউজার ব্যবস্থাপনা")}
         </h1>
         <p className="text-[13.5px] text-[#50575e]">
-          নিউজরুমের জন্য নতুন অ্যাডমিন, সম্পাদক বা প্রতিবেদক যোগ করুন, পাসওয়ার্ড রিসেট করুন অথবা অ্যাকাউন্ট মুছে ফেলুন
+          {t(
+            "Add new admins, editors, or reporters, reset passwords, or disable/delete accounts.",
+            "নিউজরুমের জন্য নতুন অ্যাডমিন, সম্পাদক বা প্রতিবেদক যোগ করুন, পাসওয়ার্ড রিসেট করুন অথবা অ্যাকাউন্ট মুছে ফেলুন"
+          )}
         </p>
       </div>
 
       {/* Stats */}
       <div className="grid grid-cols-3 gap-4">
         <div className="border border-[#c3c4c7] border-t-4 border-t-[#1d2327] bg-white p-4">
-          <p className="text-[13px] font-semibold text-[#50575e]">মোট ইউজার</p>
+          <p className="text-[13px] font-semibold text-[#50575e]">
+            {t("Total Users", "মোট ইউজার")}
+          </p>
           <p className="mt-1 text-[26px] font-bold text-[#1d2327]">
-            {toBengaliNumber(counts.total)}
+            {fmtNum(counts.total)}
           </p>
         </div>
         <div className="border border-[#c3c4c7] border-t-4 border-t-brand-green bg-white p-4">
-          <p className="text-[13px] font-semibold text-[#50575e]">সক্রিয়</p>
+          <p className="text-[13px] font-semibold text-[#50575e]">
+            {t("Active", "সক্রিয়")}
+          </p>
           <p className="mt-1 text-[26px] font-bold text-brand-green">
-            {toBengaliNumber(counts.active)}
+            {fmtNum(counts.active)}
           </p>
         </div>
         <div className="border border-[#c3c4c7] border-t-4 border-t-brand-red bg-white p-4">
-          <p className="text-[13px] font-semibold text-[#50575e]">বন্ধ আছে</p>
+          <p className="text-[13px] font-semibold text-[#50575e]">
+            {t("Disabled", "বন্ধ আছে")}
+          </p>
           <p className="mt-1 text-[26px] font-bold text-brand-red">
-            {toBengaliNumber(counts.inactive)}
+            {fmtNum(counts.inactive)}
           </p>
         </div>
       </div>
@@ -327,8 +391,11 @@ export default function UsersManagerPanel({
         <div className="flex items-center justify-between border-b border-[#c3c4c7] bg-[#f6f7f7] px-4 py-2.5">
           <h2 className="text-[15px] font-bold text-[#1d2327]">
             {editingUser
-              ? `ইউজার এডিট করুন: ${editingUser.name}`
-              : "+ নতুন ইউজার যোগ করুন"}
+              ? t(
+                  `Edit User: ${editingUser.name}`,
+                  `ইউজার এডিট করুন: ${editingUser.name}`
+                )
+              : t("+ Add New User", "+ নতুন ইউজার যোগ করুন")}
           </h2>
           {editingUser && (
             <button
@@ -336,7 +403,7 @@ export default function UsersManagerPanel({
               onClick={resetForm}
               className="cursor-pointer text-[13px] font-semibold text-brand-red hover:underline"
             >
-              এডিট বাতিল করুন
+              {t("Cancel Edit", "এডিট বাতিল করুন")}
             </button>
           )}
         </div>
@@ -347,14 +414,14 @@ export default function UsersManagerPanel({
               htmlFor="user-name"
               className="mb-1 block text-[13.5px] font-semibold text-[#1d2327]"
             >
-              পুরো নাম *
+              {t("Full Name *", "পুরো নাম *")}
             </label>
             <input
               id="user-name"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="যেমন: মোঃ রফিকুল ইসলাম"
+              placeholder={t("e.g. Rafiqul Islam", "যেমন: মোঃ রফিকুল ইসলাম")}
               className="w-full border border-[#8c8f94] bg-white px-3 py-2 text-[14.5px] outline-none focus:border-brand-green"
             />
           </div>
@@ -364,7 +431,7 @@ export default function UsersManagerPanel({
               htmlFor="user-email"
               className="mb-1 block text-[13.5px] font-semibold text-[#1d2327]"
             >
-              ইমেইল (লগইন ইউজারনেম) *
+              {t("Email (Login Username) *", "ইমেইল (লগইন ইউজারনেম) *")}
             </label>
             <input
               id="user-email"
@@ -384,8 +451,14 @@ export default function UsersManagerPanel({
                 className="text-[13.5px] font-semibold text-[#1d2327]"
               >
                 {editingUser
-                  ? "নতুন পাসওয়ার্ড (পরিবর্তন করতে চাইলে লিখুন)"
-                  : "পাসওয়ার্ড * (কমপক্ষে ৬ অক্ষর)"}
+                  ? t(
+                      "New Password (leave blank to keep current)",
+                      "নতুন পাসওয়ার্ড (পরিবর্তন করতে চাইলে লিখুন)"
+                    )
+                  : t(
+                      "Password * (min 6 characters)",
+                      "পাসওয়ার্ড * (কমপক্ষে ৬ অক্ষর)"
+                    )}
               </label>
               <button
                 type="button"
@@ -395,7 +468,7 @@ export default function UsersManagerPanel({
                 }}
                 className="cursor-pointer text-[12px] font-semibold text-[#2271b1] hover:underline"
               >
-                পাসওয়ার্ড তৈরি করুন
+                {t("Generate Password", "পাসওয়ার্ড তৈরি করুন")}
               </button>
             </div>
             <div className="relative">
@@ -404,7 +477,11 @@ export default function UsersManagerPanel({
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={editingUser ? "খালি রাখলে আগেরটিই থাকবে" : "••••••••"}
+                placeholder={
+                  editingUser
+                    ? t("Leave blank to keep unchanged", "খালি রাখলে আগেরটিই থাকবে")
+                    : "••••••••"
+                }
                 className="w-full border border-[#8c8f94] bg-white px-3 py-2 pr-16 text-[14.5px] outline-none focus:border-brand-green"
               />
               <button
@@ -412,7 +489,7 @@ export default function UsersManagerPanel({
                 onClick={() => setShowPassword((prev) => !prev)}
                 className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer px-1.5 py-0.5 text-[12px] font-semibold text-brand-green hover:text-brand-red"
               >
-                {showPassword ? "লুকান" : "দেখুন"}
+                {showPassword ? t("Hide", "লুকান") : t("Show", "দেখুন")}
               </button>
             </div>
           </div>
@@ -423,7 +500,7 @@ export default function UsersManagerPanel({
                 htmlFor="user-role"
                 className="mb-1 block text-[13.5px] font-semibold text-[#1d2327]"
               >
-                রোল / দায়িত্ব
+                {t("Role", "রোল / দায়িত্ব")}
               </label>
               <select
                 id="user-role"
@@ -431,9 +508,9 @@ export default function UsersManagerPanel({
                 onChange={(e) => setRole(e.target.value as UserRole)}
                 className="w-full border border-[#8c8f94] bg-white px-3 py-2 text-[14px] outline-none focus:border-brand-green"
               >
-                <option value="reporter">প্রতিবেদক (Reporter)</option>
-                <option value="editor">সম্পাদক (Editor)</option>
-                <option value="admin">অ্যাডমিনিস্ট্রেটর</option>
+                <option value="reporter">{t("Reporter", "প্রতিবেদক (Reporter)")}</option>
+                <option value="editor">{t("Editor", "সম্পাদক (Editor)")}</option>
+                <option value="admin">{t("Administrator", "অ্যাডমিনিস্ট্রেটর")}</option>
               </select>
             </div>
 
@@ -442,7 +519,7 @@ export default function UsersManagerPanel({
                 htmlFor="user-status"
                 className="mb-1 block text-[13.5px] font-semibold text-[#1d2327]"
               >
-                অবস্থা
+                {t("Status", "অবস্থা")}
               </label>
               <select
                 id="user-status"
@@ -450,8 +527,10 @@ export default function UsersManagerPanel({
                 onChange={(e) => setIsActive(e.target.value === "active")}
                 className="w-full border border-[#8c8f94] bg-white px-3 py-2 text-[14px] outline-none focus:border-brand-green"
               >
-                <option value="active">সক্রিয়</option>
-                <option value="inactive">বন্ধ (লগইন বন্ধ)</option>
+                <option value="active">{t("Active", "সক্রিয়")}</option>
+                <option value="inactive">
+                  {t("Disabled (Cannot login)", "বন্ধ (লগইন বন্ধ)")}
+                </option>
               </select>
             </div>
           </div>
@@ -464,10 +543,10 @@ export default function UsersManagerPanel({
               className="cursor-pointer bg-brand-green px-5 py-2.5 text-[14.5px] font-bold text-white transition hover:bg-brand-green-deep disabled:opacity-60"
             >
               {saving
-                ? "সংরক্ষণ হচ্ছে..."
+                ? t("Saving...", "সংরক্ষণ হচ্ছে...")
                 : editingUser
-                  ? "ইউজার আপডেট করুন"
-                  : "+ নতুন ইউজার যোগ করুন"}
+                  ? t("Update User", "ইউজার আপডেট করুন")
+                  : t("+ Add New User", "+ নতুন ইউজার যোগ করুন")}
             </button>
           </div>
         </div>
@@ -477,7 +556,7 @@ export default function UsersManagerPanel({
       <div className="border border-[#c3c4c7] bg-white">
         <div className="border-b border-[#c3c4c7] bg-[#f6f7f7] px-4 py-2.5">
           <h2 className="text-[15px] font-bold text-[#1d2327]">
-            সব ইউজার ({toBengaliNumber(users.length)})
+            {t("All Users", "সব ইউজার")} ({fmtNum(users.length)})
           </h2>
         </div>
 
@@ -485,12 +564,14 @@ export default function UsersManagerPanel({
           <table className="w-full text-left text-[14px]">
             <thead className="border-b border-[#c3c4c7] bg-[#f6f7f7] text-[13px] text-[#50575e]">
               <tr>
-                <th className="px-4 py-2.5 font-semibold">নাম</th>
-                <th className="px-4 py-2.5 font-semibold">ইমেইল</th>
-                <th className="px-4 py-2.5 font-semibold">রোল</th>
-                <th className="px-4 py-2.5 font-semibold">অবস্থা</th>
-                <th className="px-4 py-2.5 font-semibold">তারিখ</th>
-                <th className="px-4 py-2.5 text-right font-semibold">অ্যাকশন</th>
+                <th className="px-4 py-2.5 font-semibold">{t("Name", "নাম")}</th>
+                <th className="px-4 py-2.5 font-semibold">{t("Email", "ইমেইল")}</th>
+                <th className="px-4 py-2.5 font-semibold">{t("Role", "রোল")}</th>
+                <th className="px-4 py-2.5 font-semibold">{t("Status", "অবস্থা")}</th>
+                <th className="px-4 py-2.5 font-semibold">{t("Created", "তারিখ")}</th>
+                <th className="px-4 py-2.5 text-right font-semibold">
+                  {t("Actions", "অ্যাকশন")}
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
@@ -500,7 +581,7 @@ export default function UsersManagerPanel({
                     colSpan={6}
                     className="px-4 py-8 text-center text-[#50575e]"
                   >
-                    ইউজারের তালিকা লোড হচ্ছে...
+                    {t("Loading users...", "ইউজারের তালিকা লোড হচ্ছে...")}
                   </td>
                 </tr>
               ) : users.length === 0 ? (
@@ -509,7 +590,7 @@ export default function UsersManagerPanel({
                     colSpan={6}
                     className="px-4 py-8 text-center text-[#50575e]"
                   >
-                    কোনো ইউজার পাওয়া যায়নি।
+                    {t("No users found.", "কোনো ইউজার পাওয়া যায়নি।")}
                   </td>
                 </tr>
               ) : (
@@ -531,7 +612,7 @@ export default function UsersManagerPanel({
                             </p>
                             {isSelf && (
                               <span className="text-[11.5px] font-semibold text-brand-green">
-                                (আপনি)
+                                {t("(You)", "(আপনি)")}
                               </span>
                             )}
                           </div>
@@ -544,7 +625,7 @@ export default function UsersManagerPanel({
                         <span
                           className={`inline-block px-2 py-0.5 text-[11.5px] font-bold ${roleInfo.badgeClass}`}
                         >
-                          {roleInfo.label}
+                          {lang === "en" ? roleInfo.labelEn : roleInfo.label}
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
@@ -555,18 +636,20 @@ export default function UsersManagerPanel({
                               : "bg-slate-200 text-slate-700"
                           }`}
                         >
-                          {user.isActive ? "সক্রিয়" : "বন্ধ"}
+                          {user.isActive
+                            ? t("Active", "সক্রিয়")
+                            : t("Disabled", "বন্ধ")}
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-[13px] text-[#50575e]">
                         {user.isSystemAdmin
-                          ? "সিস্টেম"
-                          : formatDateShort(user.createdAt)}
+                          ? t("System", "সিস্টেম")
+                          : fmtDate(user.createdAt)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right">
                         {user.isSystemAdmin ? (
                           <span className="bg-slate-100 px-2.5 py-1 text-[12px] font-semibold text-slate-600">
-                            সুরক্ষিত (.env.local)
+                            {t("Protected (.env.local)", "সুরক্ষিত (.env.local)")}
                           </span>
                         ) : (
                           <div className="inline-flex items-center gap-2">
@@ -575,7 +658,7 @@ export default function UsersManagerPanel({
                               onClick={() => startEdit(user)}
                               className="cursor-pointer font-semibold text-brand-green hover:underline"
                             >
-                              এডিট
+                              {t("Edit", "এডিট")}
                             </button>
                             {!isSelf && (
                               <>
@@ -585,7 +668,9 @@ export default function UsersManagerPanel({
                                   onClick={() => void handleToggleActive(user)}
                                   className="cursor-pointer font-semibold text-amber-700 hover:underline disabled:opacity-50"
                                 >
-                                  {user.isActive ? "বন্ধ করুন" : "চালু করুন"}
+                                  {user.isActive
+                                    ? t("Disable", "বন্ধ করুন")
+                                    : t("Enable", "চালু করুন")}
                                 </button>
                                 <button
                                   type="button"
@@ -593,7 +678,9 @@ export default function UsersManagerPanel({
                                   onClick={() => void handleDelete(user)}
                                   className="cursor-pointer font-semibold text-brand-red hover:underline disabled:opacity-50"
                                 >
-                                  {isBusy ? "মুছছে..." : "মুছুন"}
+                                  {isBusy
+                                    ? t("Deleting...", "মুছছে...")
+                                    : t("Delete", "মুছুন")}
                                 </button>
                               </>
                             )}

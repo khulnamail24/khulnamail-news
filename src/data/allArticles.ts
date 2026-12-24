@@ -33,6 +33,7 @@ import {
 
 export interface ArticleDetail {
   slug: string;
+  secondaryTitle?: string;
   title: string;
   category: string;
   categoryHref: string;

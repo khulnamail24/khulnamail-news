@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAdminLang } from "@/components/admin/AdminLangContext";
 import { uploadImageSmart } from "@/lib/clientUpload";
 import { extractYouTubeId, getYouTubeThumbnailUrl } from "@/lib/youtube";
 import type { MediaPostType } from "@/models/MediaPost";
@@ -45,35 +46,50 @@ interface MultimediaPanelProps {
 
 const TYPE_META: Record<
   MediaPostType,
-  { title: string; subtitle: string; addLabel: string; folder: string }
+  {
+    title: string;
+    titleEn: string;
+    subtitle: string;
+    subtitleEn: string;
+    addLabel: string;
+    addLabelEn: string;
+    folder: string;
+  }
 > = {
   short: {
     title: "শর্টস (Shorts)",
+    titleEn: "Shorts",
     subtitle:
       "YouTube Shorts লিঙ্ক অথবা কাস্টম ৯:১৬ থাম্বনেইলসহ শর্টস ভিডিও যোগ, এডিট ও ডিলিট করুন",
+    subtitleEn:
+      "Add, edit, and delete vertical Shorts using a YouTube Shorts link or custom 9:16 thumbnail.",
     addLabel: "+ নতুন শর্টস যোগ করুন",
+    addLabelEn: "+ Add New Short",
     folder: "/khulnamail/shorts",
   },
   photo: {
     title: "ফটো গ্যালারি (অ্যালবাম)",
+    titleEn: "Photo Gallery (Albums)",
     subtitle:
       "একাধিক ছবিসহ ফটো অ্যালবাম তৈরি করুন, প্রতিটি ছবির ক্যাপশন লিখুন ও ক্রম সাজান",
+    subtitleEn:
+      "Create multi-photo albums, add captions, and arrange photo order.",
     addLabel: "+ নতুন ফটো অ্যালবাম যোগ করুন",
+    addLabelEn: "+ Add New Photo Album",
     folder: "/khulnamail/photos",
   },
   video: {
     title: "ভিডিও (Videos)",
+    titleEn: "Videos",
     subtitle:
       "YouTube ভিডিও লিঙ্ক যুক্ত করুন (থাম্বনেইল অটোমেটিক লোড হবে অথবা কাস্টম থাম্বনেইল দিন)",
+    subtitleEn:
+      "Add YouTube video links (thumbnail loads automatically or upload a custom image).",
     addLabel: "+ নতুন ভিডিও যোগ করুন",
+    addLabelEn: "+ Add New Video",
     folder: "/khulnamail/videos",
   },
 };
-
-function toBengaliNumber(num: number): string {
-  const digits = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
-  return String(num).replace(/\d/g, (d) => digits[Number(d)] ?? d);
-}
 
 export default function MultimediaPanel({
   activeType,
@@ -81,6 +97,7 @@ export default function MultimediaPanel({
   onNotice,
   onUnauthorized,
 }: MultimediaPanelProps) {
+  const { lang, t, fmtNum } = useAdminLang();
   const [items, setItems] = useState<AdminMediaPost[]>([]);
   const [counts, setCounts] = useState<MediaPostCounts>({
     total: 0,
@@ -136,17 +153,23 @@ export default function MultimediaPanel({
         error?: string;
       };
       if (!res.ok) {
-        onNotice("error", data.error || "তালিকা লোড করা যায়নি।");
+        onNotice(
+          "error",
+          data.error || t("Failed to load list.", "তালিকা লোড করা যায়নি।")
+        );
         return;
       }
       setItems(data.items ?? []);
       if (data.counts) setCounts(data.counts);
     } catch {
-      onNotice("error", "সার্ভারের সাথে সংযোগ বিচ্ছিন্ন হয়েছে।");
+      onNotice(
+        "error",
+        t("Lost connection to server.", "সার্ভারের সাথে সংযোগ বিচ্ছিন্ন হয়েছে।")
+      );
     } finally {
       setLoading(false);
     }
-  }, [onNotice, onUnauthorized]);
+  }, [onNotice, onUnauthorized, t]);
 
   useEffect(() => {
     let active = true;
@@ -240,7 +263,13 @@ export default function MultimediaPanel({
       if (uploaded) {
         setThumbnail(uploaded.url);
         setThumbnailFileId(uploaded.fileId);
-        onNotice("success", "থাম্বনেইল ছবিটি ImageKit-এ আপলোড হয়েছে!");
+        onNotice(
+          "success",
+          t(
+            "Thumbnail uploaded to ImageKit!",
+            "থাম্বনেইল ছবিটি ImageKit-এ আপলোড হয়েছে!"
+          )
+        );
       }
     } finally {
       setUploading(false);
@@ -270,7 +299,10 @@ export default function MultimediaPanel({
         setPhotos((prev) => [...prev, ...added]);
         onNotice(
           "success",
-          `${toBengaliNumber(added.length)}টি ছবি অ্যালবামে যুক্ত হয়েছে!`
+          t(
+            `${added.length} photo(s) added to album!`,
+            `${fmtNum(added.length)}টি ছবি অ্যালবামে যুক্ত হয়েছে!`
+          )
         );
       }
     } finally {
@@ -290,24 +322,42 @@ export default function MultimediaPanel({
 
   async function handleSubmit() {
     if (!title.trim()) {
-      onNotice("error", "অনুগ্রহ করে শিরোনাম লিখুন।");
+      onNotice(
+        "error",
+        t("Please enter a title.", "অনুগ্রহ করে শিরোনাম লিখুন।")
+      );
       return;
     }
 
     if (activeType === "photo" && photos.length === 0) {
-      onNotice("error", "অ্যালবামে কমপক্ষে একটি ছবি আপলোড করুন।");
+      onNotice(
+        "error",
+        t(
+          "Please upload at least one photo for the album.",
+          "অ্যালবামে কমপক্ষে একটি ছবি আপলোড করুন।"
+        )
+      );
       return;
     }
 
     if (activeType !== "photo") {
       if (youtubeUrl.trim() && !detectedYouTubeId) {
-        onNotice("error", "সঠিক YouTube ভিডিও বা Shorts লিঙ্ক দিন।");
+        onNotice(
+          "error",
+          t(
+            "Please enter a valid YouTube video or Shorts URL.",
+            "সঠিক YouTube ভিডিও বা Shorts লিঙ্ক দিন।"
+          )
+        );
         return;
       }
       if (!effectivePreviewThumb) {
         onNotice(
           "error",
-          "একটি YouTube লিঙ্ক দিন অথবা থাম্বনেইল ছবি আপলোড করুন।"
+          t(
+            "Provide a YouTube URL or upload a thumbnail image.",
+            "একটি YouTube লিঙ্ক দিন অথবা থাম্বনেইল ছবি আপলোড করুন।"
+          )
         );
         return;
       }
@@ -355,20 +405,32 @@ export default function MultimediaPanel({
 
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
-        onNotice("error", data.error || "সংরক্ষণ করা যায়নি।");
+        onNotice(
+          "error",
+          data.error || t("Failed to save.", "সংরক্ষণ করা যায়নি।")
+        );
         return;
       }
 
       onNotice(
         "success",
         editingId
-          ? "সফলভাবে আপডেট হয়েছে!"
-          : "সফলভাবে যুক্ত হয়েছে এবং হোমপেজে লাইভ দেখাবে!"
+          ? t("Updated successfully!", "সফলভাবে আপডেট হয়েছে!")
+          : t(
+              "Added successfully and now live on homepage!",
+              "সফলভাবে যুক্ত হয়েছে এবং হোমপেজে লাইভ দেখাবে!"
+            )
       );
       resetForm();
       await loadItems();
     } catch {
-      onNotice("error", "সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি।");
+      onNotice(
+        "error",
+        t(
+          "Could not connect to server.",
+          "সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি।"
+        )
+      );
     } finally {
       setSaving(false);
     }
@@ -387,12 +449,17 @@ export default function MultimediaPanel({
         return;
       }
       if (!res.ok) {
-        onNotice("error", "অবস্থা পরিবর্তন করা যায়নি।");
+        onNotice(
+          "error",
+          t("Failed to change status.", "অবস্থা পরিবর্তন করা যায়নি।")
+        );
         return;
       }
       onNotice(
         "success",
-        !item.isPublished ? "সফলভাবে প্রকাশিত হয়েছে।" : "খসড়া হিসেবে রাখা হয়েছে।"
+        !item.isPublished
+          ? t("Published successfully.", "সফলভাবে প্রকাশিত হয়েছে।")
+          : t("Moved to draft.", "খসড়া হিসেবে রাখা হয়েছে।")
       );
       await loadItems();
     } finally {
@@ -402,7 +469,10 @@ export default function MultimediaPanel({
 
   async function handleDelete(item: AdminMediaPost) {
     const confirmed = window.confirm(
-      `আপনি কি নিশ্চিতভাবে "${item.title}" মুছে ফেলতে চান?`
+      t(
+        `Are you sure you want to delete "${item.title}"?`,
+        `আপনি কি নিশ্চিতভাবে "${item.title}" মুছে ফেলতে চান?`
+      )
     );
     if (!confirmed) return;
 
@@ -416,11 +486,11 @@ export default function MultimediaPanel({
         return;
       }
       if (!res.ok) {
-        onNotice("error", "মুছে ফেলা যায়নি।");
+        onNotice("error", t("Failed to delete.", "মুছে ফেলা যায়নি।"));
         return;
       }
       if (editingId === item._id) resetForm();
-      onNotice("success", "সফলভাবে মুছে ফেলা হয়েছে।");
+      onNotice("success", t("Deleted successfully.", "সফলভাবে মুছে ফেলা হয়েছে।"));
       await loadItems();
     } finally {
       setBusyId(null);
@@ -428,23 +498,32 @@ export default function MultimediaPanel({
   }
 
   const meta = TYPE_META[activeType];
+  const displayTitle = lang === "en" ? meta.titleEn : meta.title;
+  const displaySubtitle = lang === "en" ? meta.subtitleEn : meta.subtitle;
+  const displayAddLabel = lang === "en" ? meta.addLabelEn : meta.addLabel;
   const filteredItems = items.filter((item) => item.type === activeType);
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-[24px] font-bold text-[#1d2327]">{meta.title}</h1>
-        <p className="text-[13.5px] text-[#50575e]">{meta.subtitle}</p>
+        <h1 className="text-[24px] font-bold text-[#1d2327]">
+          {displayTitle}
+        </h1>
+        <p className="text-[13.5px] text-[#50575e]">{displaySubtitle}</p>
       </div>
 
       {/* Type Switcher Tabs */}
       <div className="flex flex-wrap items-center gap-2 border-b border-[#c3c4c7] pb-3">
         {(
           [
-            { id: "short", label: "শর্টস", count: counts.short },
-            { id: "photo", label: "ফটো গ্যালারি", count: counts.photo },
-            { id: "video", label: "ভিডিও", count: counts.video },
+            { id: "short", label: t("Shorts", "শর্টস"), count: counts.short },
+            {
+              id: "photo",
+              label: t("Photo Gallery", "ফটো গ্যালারি"),
+              count: counts.photo,
+            },
+            { id: "video", label: t("Videos", "ভিডিও"), count: counts.video },
           ] as const
         ).map((tab) => (
           <button
@@ -457,7 +536,7 @@ export default function MultimediaPanel({
                 : "border border-[#c3c4c7] bg-white text-[#1d2327] hover:border-brand-green"
             }`}
           >
-            {tab.label} ({toBengaliNumber(tab.count)})
+            {tab.label} ({fmtNum(tab.count)})
           </button>
         ))}
       </div>
@@ -466,7 +545,7 @@ export default function MultimediaPanel({
       <div className="border border-[#c3c4c7] bg-white">
         <div className="flex items-center justify-between border-b border-[#c3c4c7] bg-[#f6f7f7] px-4 py-2.5">
           <h2 className="text-[15px] font-bold text-[#1d2327]">
-            {editingId ? "আইটেম এডিট করুন" : meta.addLabel}
+            {editingId ? t("Edit Item", "আইটেম এডিট করুন") : displayAddLabel}
           </h2>
           {editingId && (
             <button
@@ -474,7 +553,7 @@ export default function MultimediaPanel({
               onClick={resetForm}
               className="cursor-pointer text-[13px] font-semibold text-brand-red hover:underline"
             >
-              এডিট বাতিল করুন
+              {t("Cancel Edit", "এডিট বাতিল করুন")}
             </button>
           )}
         </div>
@@ -486,7 +565,7 @@ export default function MultimediaPanel({
                 htmlFor="media-title"
                 className="mb-1 block text-[13.5px] font-semibold text-[#1d2327]"
               >
-                শিরোনাম *
+                {t("Title *", "শিরোনাম *")}
               </label>
               <input
                 id="media-title"
@@ -495,8 +574,8 @@ export default function MultimediaPanel({
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={
                   activeType === "photo"
-                    ? "অ্যালবামের শিরোনাম লিখুন..."
-                    : "শিরোনাম লিখুন..."
+                    ? t("Enter album title...", "অ্যালবামের শিরোনাম লিখুন...")
+                    : t("Enter title...", "শিরোনাম লিখুন...")
                 }
                 className="w-full border border-[#8c8f94] bg-white px-3 py-2 text-[14.5px] outline-none focus:border-brand-green"
               />
@@ -507,7 +586,7 @@ export default function MultimediaPanel({
                 htmlFor="media-status"
                 className="mb-1 block text-[13.5px] font-semibold text-[#1d2327]"
               >
-                অবস্থা
+                {t("Status", "অবস্থা")}
               </label>
               <select
                 id="media-status"
@@ -515,8 +594,12 @@ export default function MultimediaPanel({
                 onChange={(e) => setIsPublished(e.target.value === "published")}
                 className="w-full border border-[#8c8f94] bg-white px-3 py-2 text-[14px] outline-none focus:border-brand-green"
               >
-                <option value="published">প্রকাশিত (সাইটে দেখাবে)</option>
-                <option value="draft">খসড়া (লুকানো থাকবে)</option>
+                <option value="published">
+                  {t("Published (Visible on site)", "প্রকাশিত (সাইটে দেখাবে)")}
+                </option>
+                <option value="draft">
+                  {t("Draft (Hidden)", "খসড়া (লুকানো থাকবে)")}
+                </option>
               </select>
             </div>
           </div>
@@ -526,7 +609,10 @@ export default function MultimediaPanel({
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[13.5px] font-semibold text-[#1d2327]">
-                  অ্যালবামের ছবিসমূহ ({toBengaliNumber(photos.length)}টি) — প্রথম ছবিটি কভার হিসেবে দেখাবে
+                  {t(
+                    `Album Photos (${photos.length}) — First photo is used as cover`,
+                    `অ্যালবামের ছবিসমূহ (${fmtNum(photos.length)}টি) — প্রথম ছবিটি কভার হিসেবে দেখাবে`
+                  )}
                 </p>
                 <button
                   type="button"
@@ -534,7 +620,9 @@ export default function MultimediaPanel({
                   onClick={() => multiPhotoInputRef.current?.click()}
                   className="cursor-pointer border border-[#2271b1] bg-white px-3.5 py-1.5 text-[13px] font-bold text-[#2271b1] transition hover:bg-[#2271b1] hover:text-white disabled:opacity-60"
                 >
-                  {uploading ? "আপলোড হচ্ছে..." : "+ এক বা একাধিক ছবি আপলোড"}
+                  {uploading
+                    ? t("Uploading...", "আপলোড হচ্ছে...")
+                    : t("+ Upload Photos", "+ এক বা একাধিক ছবি আপলোড")}
                 </button>
                 <input
                   ref={multiPhotoInputRef}
@@ -552,10 +640,16 @@ export default function MultimediaPanel({
                   className="cursor-pointer border-2 border-dashed border-[#c3c4c7] bg-[#f6f7f7] p-8 text-center transition hover:border-brand-green"
                 >
                   <p className="text-[14px] font-bold text-[#1d2327]">
-                    এখানে ক্লিক করে অ্যালবামের ছবি নির্বাচন করুন
+                    {t(
+                      "Click here to select album photos",
+                      "এখানে ক্লিক করে অ্যালবামের ছবি নির্বাচন করুন"
+                    )}
                   </p>
                   <p className="mt-1 text-[12.5px] text-[#50575e]">
-                    একসাথে একাধিক ছবি সিলেক্ট করে ImageKit-এ আপলোড করতে পারবেন
+                    {t(
+                      "Select one or multiple images to upload directly to ImageKit",
+                      "একসাথে একাধিক ছবি সিলেক্ট করে ImageKit-এ আপলোড করতে পারবেন"
+                    )}
                   </p>
                 </div>
               ) : (
@@ -568,14 +662,14 @@ export default function MultimediaPanel({
                       <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-200">
                         <Image
                           src={photo.src}
-                          alt={photo.alt || title || "অ্যালবাম ছবি"}
+                          alt={photo.alt || title || t("Album photo", "অ্যালবাম ছবি")}
                           fill
                           sizes="260px"
                           className="object-cover object-center"
                         />
                         {index === 0 && (
                           <span className="absolute left-1.5 top-1.5 bg-brand-green px-2 py-0.5 text-[11px] font-bold text-white">
-                            কভার
+                            {t("Cover", "কভার")}
                           </span>
                         )}
                       </div>
@@ -590,7 +684,7 @@ export default function MultimediaPanel({
                             )
                           );
                         }}
-                        placeholder="ছবির ক্যাপশন..."
+                        placeholder={t("Photo caption...", "ছবির ক্যাপশন...")}
                         className="mt-2 w-full border border-[#c3c4c7] bg-white px-2 py-1 text-[12.5px] outline-none focus:border-brand-green"
                       />
                       <div className="mt-2 flex items-center justify-between text-[12px]">
@@ -621,7 +715,7 @@ export default function MultimediaPanel({
                           }
                           className="cursor-pointer font-semibold text-brand-red hover:underline"
                         >
-                          সরান
+                          {t("Remove", "সরান")}
                         </button>
                       </div>
                     </div>
@@ -639,8 +733,14 @@ export default function MultimediaPanel({
                     className="mb-1 block text-[13.5px] font-semibold text-[#1d2327]"
                   >
                     {activeType === "short"
-                      ? "YouTube Shorts লিঙ্ক (বা ১১ অক্ষরের ID)"
-                      : "YouTube ভিডিও লিঙ্ক (বা ১১ অক্ষরের ID)"}
+                      ? t(
+                          "YouTube Shorts URL (or 11-char ID)",
+                          "YouTube Shorts লিঙ্ক (বা ১১ অক্ষরের ID)"
+                        )
+                      : t(
+                          "YouTube Video URL (or 11-char ID)",
+                          "YouTube ভিডিও লিঙ্ক (বা ১১ অক্ষরের ID)"
+                        )}
                   </label>
                   <input
                     id="yt-url"
@@ -663,8 +763,14 @@ export default function MultimediaPanel({
                       }`}
                     >
                       {detectedYouTubeId
-                        ? `✓ YouTube ID শনাক্ত হয়েছে: ${detectedYouTubeId}`
-                        : "সঠিক YouTube লিঙ্ক বা ID দিন"}
+                        ? t(
+                            `✓ YouTube ID detected: ${detectedYouTubeId}`,
+                            `✓ YouTube ID শনাক্ত হয়েছে: ${detectedYouTubeId}`
+                          )
+                        : t(
+                            "Please enter a valid YouTube URL or ID",
+                            "সঠিক YouTube লিঙ্ক বা ID দিন"
+                          )}
                     </p>
                   )}
                 </div>
@@ -675,7 +781,7 @@ export default function MultimediaPanel({
                       htmlFor="media-channel"
                       className="mb-1 block text-[13.5px] font-semibold text-[#1d2327]"
                     >
-                      চ্যানেল / ডেস্ক নাম
+                      {t("Channel / Desk Name", "চ্যানেল / ডেস্ক নাম")}
                     </label>
                     <input
                       id="media-channel"
@@ -693,14 +799,14 @@ export default function MultimediaPanel({
                         htmlFor="short-caption"
                         className="mb-1 block text-[13.5px] font-semibold text-[#1d2327]"
                       >
-                        নিচের ক্যাপশন (ঐচ্ছিক)
+                        {t("Bottom Caption (Optional)", "নিচের ক্যাপশন (ঐচ্ছিক)")}
                       </label>
                       <input
                         id="short-caption"
                         type="text"
                         value={caption}
                         onChange={(e) => setCaption(e.target.value)}
-                        placeholder="ছোট বিবরণ..."
+                        placeholder={t("Short caption...", "ছোট বিবরণ...")}
                         className="w-full border border-[#8c8f94] bg-white px-3 py-2 text-[14px] outline-none focus:border-brand-green"
                       />
                     </div>
@@ -713,7 +819,10 @@ export default function MultimediaPanel({
                           onChange={(e) => setIsFeatured(e.target.checked)}
                           className="h-4 w-4 accent-brand-green"
                         />
-                        উপরের বড় ফিচার্ড স্লটে দেখাবে
+                        {t(
+                          "Show in top featured video slot",
+                          "উপরের বড় ফিচার্ড স্লটে দেখাবে"
+                        )}
                       </label>
                     </div>
                   )}
@@ -723,7 +832,10 @@ export default function MultimediaPanel({
               {/* Thumbnail Preview / Custom Upload */}
               <div className="space-y-2">
                 <label className="block text-[13.5px] font-semibold text-[#1d2327]">
-                  থাম্বনেইল (YouTube অটো বা কাস্টম আপলোড)
+                  {t(
+                    "Thumbnail (Auto YouTube or Custom)",
+                    "থাম্বনেইল (YouTube অটো বা কাস্টম আপলোড)"
+                  )}
                 </label>
 
                 {effectivePreviewThumb ? (
@@ -737,7 +849,7 @@ export default function MultimediaPanel({
                     >
                       <Image
                         src={effectivePreviewThumb}
-                        alt={title || "থাম্বনেইল"}
+                        alt={title || t("Thumbnail", "থাম্বনেইল")}
                         fill
                         sizes="280px"
                         className="object-cover object-center"
@@ -749,7 +861,7 @@ export default function MultimediaPanel({
                         onClick={() => thumbInputRef.current?.click()}
                         className="cursor-pointer font-semibold text-brand-green hover:underline"
                       >
-                        কাস্টম ছবি দিন
+                        {t("Upload Custom Image", "কাস্টম ছবি দিন")}
                       </button>
                       {thumbnail && (
                         <button
@@ -760,7 +872,7 @@ export default function MultimediaPanel({
                           }}
                           className="cursor-pointer font-semibold text-brand-red hover:underline"
                         >
-                          রিসেট
+                          {t("Reset", "রিসেট")}
                         </button>
                       )}
                     </div>
@@ -772,11 +884,17 @@ export default function MultimediaPanel({
                   >
                     <p className="text-[13px] font-bold text-[#1d2327]">
                       {uploading
-                        ? "আপলোড হচ্ছে..."
-                        : "কাস্টম থাম্বনেইল আপলোড করুন"}
+                        ? t("Uploading...", "আপলোড হচ্ছে...")
+                        : t(
+                            "Upload Custom Thumbnail",
+                            "কাস্টম থাম্বনেইল আপলোড করুন"
+                          )}
                     </p>
                     <p className="mt-1 text-[11.5px] text-[#50575e]">
-                      অথবা YouTube লিঙ্ক দিলে অটোমেটিক চলে আসবে
+                      {t(
+                        "Or paste a YouTube link to auto-load",
+                        "অথবা YouTube লিঙ্ক দিলে অটোমেটিক চলে আসবে"
+                      )}
                     </p>
                   </div>
                 )}
@@ -802,12 +920,12 @@ export default function MultimediaPanel({
               className="cursor-pointer bg-brand-green px-5 py-2.5 text-[14.5px] font-bold text-white transition hover:bg-brand-green-deep disabled:opacity-60"
             >
               {saving
-                ? "সংরক্ষণ হচ্ছে..."
+                ? t("Saving...", "সংরক্ষণ হচ্ছে...")
                 : editingId
-                  ? "আপডেট করুন"
+                  ? t("Update", "আপডেট করুন")
                   : isPublished
-                    ? "প্রকাশ করুন"
-                    : "খসড়া সেভ করুন"}
+                    ? t("Publish", "প্রকাশ করুন")
+                    : t("Save Draft", "খসড়া সেভ করুন")}
             </button>
           </div>
         </div>
@@ -817,17 +935,23 @@ export default function MultimediaPanel({
       <div className="border border-[#c3c4c7] bg-white">
         <div className="border-b border-[#c3c4c7] bg-[#f6f7f7] px-4 py-2.5">
           <h2 className="text-[15px] font-bold text-[#1d2327]">
-            সব {meta.title} ({toBengaliNumber(filteredItems.length)})
+            {t(
+              `All ${displayTitle} (${filteredItems.length})`,
+              `সব ${displayTitle} (${fmtNum(filteredItems.length)})`
+            )}
           </h2>
         </div>
 
         {loading ? (
           <div className="p-8 text-center text-[14px] text-[#50575e]">
-            লোড হচ্ছে...
+            {t("Loading...", "লোড হচ্ছে...")}
           </div>
         ) : filteredItems.length === 0 ? (
           <div className="p-8 text-center text-[14px] text-[#50575e]">
-            ডাটাবেজে এখনো কোনো {meta.title} যোগ করা হয়নি।
+            {t(
+              `No ${displayTitle} added yet.`,
+              `ডাটাবেজে এখনো কোনো ${displayTitle} যোগ করা হয়নি।`
+            )}
           </div>
         ) : (
           <div className="divide-y divide-slate-200">
@@ -863,11 +987,16 @@ export default function MultimediaPanel({
                             : "bg-amber-100 text-amber-800"
                         }`}
                       >
-                        {item.isPublished ? "প্রকাশিত" : "খসড়া"}
+                        {item.isPublished
+                          ? t("Published", "প্রকাশিত")
+                          : t("Draft", "খসড়া")}
                       </span>
                       {item.type === "photo" && (
                         <span className="bg-[#1d2327] px-2 py-0.5 text-[11.5px] font-semibold text-white">
-                          {toBengaliNumber(item.photos?.length ?? 0)}টি ছবি
+                          {t(
+                            `${item.photos?.length ?? 0} photos`,
+                            `${fmtNum(item.photos?.length ?? 0)}টি ছবি`
+                          )}
                         </span>
                       )}
                       {item.youtubeId && (
@@ -877,7 +1006,7 @@ export default function MultimediaPanel({
                       )}
                       {item.type === "video" && item.isFeatured && (
                         <span className="bg-brand-green px-2 py-0.5 text-[11.5px] font-semibold text-white">
-                          ফিচার্ড
+                          {t("Featured", "ফিচার্ড")}
                         </span>
                       )}
                     </div>
@@ -895,7 +1024,7 @@ export default function MultimediaPanel({
                       onClick={() => startEdit(item)}
                       className="cursor-pointer border border-brand-green bg-white px-2.5 py-1 text-[12.5px] font-semibold text-brand-green hover:bg-brand-green hover:text-white"
                     >
-                      এডিট
+                      {t("Edit", "এডিট")}
                     </button>
                     <button
                       type="button"
@@ -903,7 +1032,9 @@ export default function MultimediaPanel({
                       onClick={() => void handleTogglePublish(item)}
                       className="cursor-pointer border border-amber-600 bg-white px-2.5 py-1 text-[12.5px] font-semibold text-amber-700 hover:bg-amber-600 hover:text-white disabled:opacity-50"
                     >
-                      {item.isPublished ? "খসড়া করুন" : "প্রকাশ করুন"}
+                      {item.isPublished
+                        ? t("Move to Draft", "খসড়া করুন")
+                        : t("Publish", "প্রকাশ করুন")}
                     </button>
                     <button
                       type="button"
@@ -911,7 +1042,9 @@ export default function MultimediaPanel({
                       onClick={() => void handleDelete(item)}
                       className="cursor-pointer border border-brand-red bg-white px-2.5 py-1 text-[12.5px] font-semibold text-brand-red hover:bg-brand-red hover:text-white disabled:opacity-50"
                     >
-                      {isBusy ? "মুছছে..." : "মুছুন"}
+                      {isBusy
+                        ? t("Deleting...", "মুছছে...")
+                        : t("Delete", "মুছুন")}
                     </button>
                   </div>
                 </div>

@@ -10,6 +10,7 @@ import { Article } from "@/models/Article";
 
 interface ArticleCreatePayload {
   slug?: string;
+  secondaryTitle?: string | null;
   title?: string;
   category?: string;
   categoryHref?: string;
@@ -81,7 +82,23 @@ export async function GET(request: Request) {
       filter.isPublished = true;
     }
 
-    if (category) filter.category = category;
+    if (category === "টপ নিউজ") {
+      const topFilter = {
+        $or: [
+          { category: "টপ নিউজ" },
+          { section: { $in: ["lead", "featured"] } },
+          { homeOrder: { $exists: true, $ne: null } },
+        ],
+      };
+      if (filter.$or) {
+        filter.$and = [{ $or: filter.$or }, topFilter];
+        delete filter.$or;
+      } else {
+        Object.assign(filter, topFilter);
+      }
+    } else if (category) {
+      filter.category = category;
+    }
     if (district) filter.district = district;
     if (section) filter.section = section;
     if (q) {
@@ -207,6 +224,10 @@ export async function POST(request: Request) {
         : buildSlug(title);
     const slug = await ensureUniqueSlug(baseSlug);
 
+    const secondaryTitle =
+      typeof body.secondaryTitle === "string" && body.secondaryTitle.trim()
+        ? body.secondaryTitle.trim()
+        : undefined;
     const district =
       typeof body.district === "string" && body.district.trim()
         ? body.district.trim()
@@ -225,8 +246,35 @@ export async function POST(request: Request) {
           .filter(Boolean)
       : [category];
 
+    const nextSection =
+      typeof body.section === "string" && body.section.trim()
+        ? body.section.trim()
+        : "general";
+    const willBePublished =
+      typeof body.isPublished === "boolean" ? body.isPublished : true;
+
+    let homeOrder: number | undefined;
+    if (nextSection === "lead" && willBePublished) {
+      await Article.updateMany(
+        { homeOrder: { $gte: 1 } },
+        { $inc: { homeOrder: 1 } }
+      );
+      await Article.updateMany(
+        { section: "lead" },
+        { $set: { section: "featured" } }
+      );
+      homeOrder = 1;
+    } else if (nextSection === "featured" && willBePublished) {
+      await Article.updateMany(
+        { homeOrder: { $gte: 2 } },
+        { $inc: { homeOrder: 1 } }
+      );
+      homeOrder = 2;
+    }
+
     const article = await Article.create({
       slug,
+      secondaryTitle,
       title,
       category,
       categoryHref:
@@ -234,10 +282,8 @@ export async function POST(request: Request) {
           ? body.categoryHref.trim()
           : "/#top",
       district,
-      section:
-        typeof body.section === "string" && body.section.trim()
-          ? body.section.trim()
-          : "general",
+      section: nextSection,
+      homeOrder,
       image,
       imageFileId,
       imageAlt:
@@ -260,8 +306,7 @@ export async function POST(request: Request) {
       contentHtml,
       quote,
       tags: tags.length > 0 ? tags : [category],
-      isPublished:
-        typeof body.isPublished === "boolean" ? body.isPublished : true,
+      isPublished: willBePublished,
     });
 
     try {

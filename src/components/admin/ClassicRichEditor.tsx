@@ -8,6 +8,7 @@ import {
   useState,
   type ClipboardEvent,
 } from "react";
+import { useAdminLang } from "@/components/admin/AdminLangContext";
 import { sanitizeArticleHtml } from "@/lib/sanitizeHtml";
 
 type EditorMode = "visual" | "text" | "preview";
@@ -23,6 +24,7 @@ interface ClassicRichEditorProps {
   editorKey: number;
   onChange: (html: string) => void;
   onRequestAddMedia: (insertMedia: (asset: InlineMediaAsset) => void) => void;
+  secondaryTitle?: string;
   title: string;
   category: string;
   district?: string;
@@ -79,19 +81,14 @@ const SPECIAL_CHARS = [
 ] as const;
 
 const KEYBOARD_SHORTCUTS = [
-  { keys: "Ctrl + B", action: "Bold (মোটা লেখা)" },
-  { keys: "Ctrl + I", action: "Italic (বাঁকা লেখা)" },
-  { keys: "Ctrl + K", action: "লিঙ্ক যুক্ত করুন" },
-  { keys: "Ctrl + Z", action: "Undo (পূর্বাবস্থায় ফিরুন)" },
-  { keys: "Ctrl + Y / Shift+Z", action: "Redo (পুনরায় করুন)" },
-  { keys: "Enter", action: "নতুন অনুচ্ছেদ (Paragraph)" },
-  { keys: "Shift + Enter", action: "একই অনুচ্ছেদে নতুন লাইন" },
+  { keys: "Ctrl + B", actionEn: "Bold", actionBn: "Bold (মোটা লেখা)" },
+  { keys: "Ctrl + I", actionEn: "Italic", actionBn: "Italic (বাঁকা লেখা)" },
+  { keys: "Ctrl + K", actionEn: "Insert / Edit Link", actionBn: "লিঙ্ক যুক্ত করুন" },
+  { keys: "Ctrl + Z", actionEn: "Undo", actionBn: "Undo (পূর্বাবস্থায় ফিরুন)" },
+  { keys: "Ctrl + Y / Shift+Z", actionEn: "Redo", actionBn: "Redo (পুনরায় করুন)" },
+  { keys: "Enter", actionEn: "New Paragraph", actionBn: "নতুন অনুচ্ছেদ (Paragraph)" },
+  { keys: "Shift + Enter", actionEn: "Line Break", actionBn: "একই অনুচ্ছেদে নতুন লাইন" },
 ] as const;
-
-function toBengaliDigits(num: number): string {
-  const digits = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
-  return String(num).replace(/\d/g, (d) => digits[Number(d)] ?? d);
-}
 
 function escapeHtmlAttr(text: string): string {
   return text
@@ -121,6 +118,7 @@ export default function ClassicRichEditor({
   editorKey,
   onChange,
   onRequestAddMedia,
+  secondaryTitle,
   title,
   category,
   district,
@@ -129,6 +127,7 @@ export default function ClassicRichEditor({
   caption,
   quote,
 }: ClassicRichEditorProps) {
+  const { lang, t, fmtNum } = useAdminLang();
   const [mode, setMode] = useState<EditorMode>("visual");
   const [showKitchenSink, setShowKitchenSink] = useState(true);
   const [formatBlock, setFormatBlock] = useState("p");
@@ -426,9 +425,9 @@ export default function ClassicRichEditor({
         <div className="flex items-center border border-[#c3c4c7]">
           {(
             [
-              { id: "visual", label: "ভিজ্যুয়াল" },
-              { id: "text", label: "টেক্সট (HTML)" },
-              { id: "preview", label: "প্রিভিউ" },
+              { id: "visual", label: t("Visual", "ভিজ্যুয়াল") },
+              { id: "text", label: t("Text (HTML)", "টেক্সট (HTML)") },
+              { id: "preview", label: t("Preview", "প্রিভিউ") },
             ] as const
           ).map((tab) => (
             <button
@@ -453,7 +452,7 @@ export default function ClassicRichEditor({
           {/* Row 1 */}
           <div className="flex flex-wrap items-center gap-0.5 px-2 py-1.5">
             <select
-              aria-label="টেক্সট ফরম্যাট"
+              aria-label={t("Text format", "টেক্সট ফরম্যাট")}
               value={formatBlock}
               onMouseDown={saveSelection}
               onChange={(e) => handleFormatChange(e.target.value)}
@@ -606,7 +605,7 @@ export default function ClassicRichEditor({
               {linkPopoverOpen && (
                 <div className="absolute left-0 top-9 z-30 w-[270px] border border-[#8c8f94] bg-white p-3 shadow-lg">
                   <label className="mb-1 block text-[12px] font-bold text-[#1d2327]">
-                    লিঙ্ক URL লিখুন
+                    {t("Enter link URL", "লিঙ্ক URL লিখুন")}
                   </label>
                   <input
                     type="url"
@@ -628,7 +627,7 @@ export default function ClassicRichEditor({
                       onChange={(e) => setLinkNewTab(e.target.checked)}
                       className="accent-brand-green"
                     />
-                    নতুন ট্যাবে খুলুন
+                    {t("Open in new tab", "নতুন ট্যাবে খুলুন")}
                   </label>
                   <div className="mt-2.5 flex items-center justify-between gap-2">
                     <button
@@ -639,7 +638,7 @@ export default function ClassicRichEditor({
                       }}
                       className="cursor-pointer text-[12px] font-semibold text-brand-red hover:underline"
                     >
-                      লিঙ্ক সরান
+                      {t("Remove link", "লিঙ্ক সরান")}
                     </button>
                     <div className="flex gap-1.5">
                       <button
@@ -647,14 +646,14 @@ export default function ClassicRichEditor({
                         onClick={() => setLinkPopoverOpen(false)}
                         className="cursor-pointer border border-[#c3c4c7] px-2 py-1 text-[12px]"
                       >
-                        বাতিল
+                        {t("Cancel", "বাতিল")}
                       </button>
                       <button
                         type="button"
                         onClick={handleApplyLink}
                         className="cursor-pointer bg-brand-green px-2.5 py-1 text-[12px] font-bold text-white"
                       >
-                        বসান
+                        {t("Apply", "বসান")}
                       </button>
                     </div>
                   </div>
@@ -957,7 +956,10 @@ export default function ClassicRichEditor({
         <div className="relative bg-white">
           {!stats.chars && !value.includes("<img") && (
             <p className="pointer-events-none absolute left-4 top-4 text-[16px] text-slate-400">
-              এখানে সংবাদের বিস্তারিত বিবরণ লিখুন... (উপরের টুলবার থেকে Bold, Heading, List, Link বা Add Media ব্যবহার করুন)
+              {t(
+                "Write your news story here... (Use toolbar above for Bold, Heading, List, Link, or Add Media)",
+                "এখানে সংবাদের বিস্তারিত বিবরণ লিখুন... (উপরের টুলবার থেকে Bold, Heading, List, Link বা Add Media ব্যবহার করুন)"
+              )}
             </p>
           )}
           <div
@@ -988,7 +990,10 @@ export default function ClassicRichEditor({
             rows={16}
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder="<p>এখানে HTML বা সাধারণ লেখা লিখুন...</p>"
+            placeholder={t(
+              "<p>Write HTML or plain text here...</p>",
+              "<p>এখানে HTML বা সাধারণ লেখা লিখুন...</p>"
+            )}
             className="w-full resize-y border border-[#dcdcdc] bg-[#fafafa] p-3 font-mono text-[13.5px] leading-[1.65] text-[#1d2327] outline-none focus:border-brand-green"
           />
         </div>
@@ -1006,18 +1011,23 @@ export default function ClassicRichEditor({
               </span>
             )}
           </div>
+          {secondaryTitle?.trim() && (
+            <p className="text-[15px] font-bold leading-[1.4] text-brand-red">
+              {secondaryTitle}
+            </p>
+          )}
           <h2 className="text-[24px] font-bold leading-[1.35] text-[#141715]">
-            {title || "শিরোনাম প্রিভিউ..."}
+            {title || t("Headline preview...", "শিরোনাম প্রিভিউ...")}
           </h2>
           <p className="border-y border-slate-200 py-2 text-[13.5px] text-slate-600">
-            {reporter || "নিজস্ব প্রতিবেদক, খুলনা"}
+            {reporter || t("Staff Correspondent, Khulna", "নিজস্ব প্রতিবেদক, খুলনা")}
           </p>
           {image && (
             <figure>
               <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-200">
                 <Image
                   src={image}
-                  alt={title || "প্রিভিউ ছবি"}
+                  alt={title || t("Preview image", "প্রিভিউ ছবি")}
                   fill
                   sizes="(max-width: 1024px) 100vw, 720px"
                   className="object-cover object-center"
@@ -1036,7 +1046,9 @@ export default function ClassicRichEditor({
               dangerouslySetInnerHTML={{ __html: sanitizedPreview }}
             />
           ) : (
-            <p className="text-slate-400">এখানে সংবাদের প্রিভিউ দেখা যাবে...</p>
+            <p className="text-slate-400">
+              {t("Article preview will appear here...", "এখানে সংবাদের প্রিভিউ দেখা যাবে...")}
+            </p>
           )}
           {quote?.trim() && (
             <blockquote className="border-l-4 border-brand-red bg-[#F3FAF3] px-4 py-3 text-[16.5px] font-semibold italic text-[#141715]">
@@ -1050,18 +1062,18 @@ export default function ClassicRichEditor({
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#c3c4c7] bg-[#f6f7f7] px-3 py-1.5 text-[12px] text-[#50575e]">
         <div className="flex items-center gap-3">
           <span>
-            শব্দ সংখ্যা: <strong>{toBengaliDigits(stats.words)}</strong>
+            {t("Words:", "শব্দ সংখ্যা:")} <strong>{fmtNum(stats.words)}</strong>
           </span>
           <span>
-            অক্ষর: <strong>{toBengaliDigits(stats.chars)}</strong>
+            {t("Characters:", "অক্ষর:")} <strong>{fmtNum(stats.chars)}</strong>
           </span>
         </div>
         {pasteAsPlainText ? (
           <span className="bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-brand-green-deep">
-            প্লেইন টেক্সট পেস্ট চালু আছে
+            {t("Paste as Plain Text ON", "প্লেইন টেক্সট পেস্ট চালু আছে")}
           </span>
         ) : (
-          <span>WordPress ক্লাসিক এডিটর</span>
+          <span>{t("Classic Rich Editor", "WordPress ক্লাসিক এডিটর")}</span>
         )}
       </div>
 
@@ -1077,7 +1089,7 @@ export default function ClassicRichEditor({
           >
             <div className="flex items-center justify-between border-b border-[#c3c4c7] px-4 py-3">
               <h3 className="text-[16px] font-bold text-[#1d2327]">
-                কীবোর্ড শর্টকাট
+                {t("Keyboard Shortcuts", "কীবোর্ড শর্টকাট")}
               </h3>
               <button
                 type="button"
@@ -1093,7 +1105,9 @@ export default function ClassicRichEditor({
                   key={item.keys}
                   className="flex items-center justify-between py-2"
                 >
-                  <span className="text-[#3c434a]">{item.action}</span>
+                  <span className="text-[#3c434a]">
+                    {lang === "en" ? item.actionEn : item.actionBn}
+                  </span>
                   <kbd className="border border-slate-300 bg-slate-100 px-2 py-0.5 font-mono text-[12px] font-semibold text-[#1d2327]">
                     {item.keys}
                   </kbd>

@@ -2,6 +2,7 @@ import mongoose, { Model, Schema } from "mongoose";
 
 export interface IArticle {
   slug: string;
+  secondaryTitle?: string;
   title: string;
   category: string;
   categoryHref: string;
@@ -33,6 +34,10 @@ const ArticleSchema = new Schema<IArticle>(
       unique: true,
       trim: true,
       index: true,
+    },
+    secondaryTitle: {
+      type: String,
+      trim: true,
     },
     title: {
       type: String,

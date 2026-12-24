@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useMemo, useState } from "react";
+import { useAdminLang } from "@/components/admin/AdminLangContext";
 import { ADMIN_CATEGORIES, type AdminCategoryOption } from "@/lib/adminConstants";
 
 export interface ReorderArticleItem {
@@ -26,32 +27,31 @@ interface ReorderPanelProps {
 
 type ReorderMode = "homepage" | "category";
 
-function toBengaliNumber(num: number): string {
-  const digits = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
-  return String(num).replace(/\d/g, (d) => digits[Number(d)] ?? d);
-}
-
-function getHomepageSlotLabel(index: number): { label: string; badgeClass: string } {
+function getHomepageSlotLabel(
+  index: number,
+  t: (en: string, bn: string) => string,
+  fmtNum: (n: number) => string
+): { label: string; badgeClass: string } {
   if (index === 0) {
     return {
-      label: "★ প্রধান লিড (Lead)",
+      label: t("★ Main Lead", "★ প্রধান লিড (Lead)"),
       badgeClass: "bg-brand-red text-white",
     };
   }
   if (index <= 3) {
     return {
-      label: `বাম কলাম ${toBengaliNumber(index)}`,
+      label: t(`Left Col ${index}`, `বাম কলাম ${fmtNum(index)}`),
       badgeClass: "bg-brand-green text-white",
     };
   }
   if (index <= 9) {
     return {
-      label: `মাঝের কলাম ${toBengaliNumber(index - 3)}`,
+      label: t(`Center Col ${index - 3}`, `মাঝের কলাম ${fmtNum(index - 3)}`),
       badgeClass: "bg-[#1d2327] text-white",
     };
   }
   return {
-    label: `অতিরিক্ত ${toBengaliNumber(index + 1)}`,
+    label: t(`Extra ${index + 1}`, `অতিরিক্ত ${fmtNum(index + 1)}`),
     badgeClass: "bg-slate-200 text-slate-700",
   };
 }
@@ -128,6 +128,7 @@ export default function ReorderPanel({
   onNotice,
   onUnauthorized,
 }: ReorderPanelProps) {
+  const { t, fmtNum } = useAdminLang();
   const categoryList = useMemo(() => {
     const source =
       categories && categories.length > 0 ? categories : ADMIN_CATEGORIES;
@@ -287,7 +288,14 @@ export default function ReorderPanel({
         error?: string;
       };
       if (!res.ok) {
-        onNotice("error", data.error || "ডেমো সংবাদ ডাটাবেজে আনা যায়নি।");
+        onNotice(
+          "error",
+          data.error ||
+            t(
+              "Failed to import demo news into database.",
+              "ডেমো সংবাদ ডাটাবেজে আনা যায়নি।"
+            )
+        );
         return;
       }
       await onSaved();
@@ -296,16 +304,25 @@ export default function ReorderPanel({
       if ((data.inserted ?? 0) > 0) {
         onNotice(
           "success",
-          `${toBengaliNumber(data.inserted ?? 0)}টি সংবাদ ডাটাবেজে যুক্ত হয়েছে! এখন সব সেকশনের সংবাদ রিঅর্ডার ও এডিট করতে পারবেন।`
+          t(
+            `${data.inserted ?? 0} articles imported! You can now reorder and edit all sections.`,
+            `${fmtNum(data.inserted ?? 0)}টি সংবাদ ডাটাবেজে যুক্ত হয়েছে! এখন সব সেকশনের সংবাদ রিঅর্ডার ও এডিট করতে পারবেন।`
+          )
         );
       } else {
         onNotice(
           "success",
-          "সাইটের সব ডেমো সংবাদ ইতিমধ্যেই ডাটাবেজে আছে।"
+          t(
+            "All demo news articles are already in the database.",
+            "সাইটের সব ডেমো সংবাদ ইতিমধ্যেই ডাটাবেজে আছে।"
+          )
         );
       }
     } catch {
-      onNotice("error", "সার্ভারের সাথে সংযোগ বিচ্ছিন্ন হয়েছে।");
+      onNotice(
+        "error",
+        t("Lost connection to server.", "সার্ভারের সাথে সংযোগ বিচ্ছিন্ন হয়েছে।")
+      );
     } finally {
       setSeeding(false);
     }
@@ -336,7 +353,10 @@ export default function ReorderPanel({
 
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
-        onNotice("error", data.error || "ক্রম সংরক্ষণ করতে সমস্যা হয়েছে।");
+        onNotice(
+          "error",
+          data.error || t("Failed to save order.", "ক্রম সংরক্ষণ করতে সমস্যা হয়েছে।")
+        );
         return;
       }
 
@@ -345,11 +365,20 @@ export default function ReorderPanel({
       onNotice(
         "success",
         mode === "homepage"
-          ? "হোমপেজের প্রধান লিড ও ফিচার্ড ক্রম সফলভাবে সেভ হয়েছে!"
-          : `“${selectedCategory}” বিভাগের সংবাদের ক্রম সফলভাবে সেভ হয়েছে!`
+          ? t(
+              "Homepage Lead & Featured order saved!",
+              "হোমপেজের প্রধান লিড ও ফিচার্ড ক্রম সফলভাবে সেভ হয়েছে!"
+            )
+          : t(
+              `Order saved for "${selectedCategory}"!`,
+              `“${selectedCategory}” বিভাগের সংবাদের ক্রম সফলভাবে সেভ হয়েছে!`
+            )
       );
     } catch {
-      onNotice("error", "সার্ভারের সাথে সংযোগ বিচ্ছিন্ন হয়েছে।");
+      onNotice(
+        "error",
+        t("Lost connection to server.", "সার্ভারের সাথে সংযোগ বিচ্ছিন্ন হয়েছে।")
+      );
     } finally {
       setSaving(false);
     }
@@ -361,10 +390,13 @@ export default function ReorderPanel({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[24px] font-bold text-[#1d2327]">
-            রিঅর্ডার (Reorder)
+            {t("Reorder", "রিঅর্ডার (Reorder)")}
           </h1>
           <p className="text-[13.5px] text-[#50575e]">
-            কোন সংবাদটি প্রধান লিড হবে এবং বাকি সংবাদগুলো কোথায় দেখাবে তা টেনে (Drag & Drop) বা বাটন দিয়ে সাজান
+            {t(
+              "Drag & drop or use buttons to choose the Lead Story and arrange where other articles appear.",
+              "কোন সংবাদটি প্রধান লিড হবে এবং বাকি সংবাদগুলো কোথায় দেখাবে তা টেনে (Drag & Drop) বা বাটন দিয়ে সাজান"
+            )}
           </p>
         </div>
 
@@ -372,14 +404,14 @@ export default function ReorderPanel({
           {isDirty && (
             <>
               <span className="bg-amber-100 px-2.5 py-1 text-[12.5px] font-bold text-amber-800">
-                পরিবর্তন সেভ হয়নি
+                {t("Unsaved changes", "পরিবর্তন সেভ হয়নি")}
               </span>
               <button
                 type="button"
                 onClick={resetCurrentDraft}
                 className="cursor-pointer border border-[#8c8f94] bg-white px-3 py-2 text-[13.5px] font-semibold text-[#1d2327] hover:bg-slate-50"
               >
-                রিসেট
+                {t("Reset", "রিসেট")}
               </button>
             </>
           )}
@@ -389,7 +421,9 @@ export default function ReorderPanel({
             onClick={() => void handleSaveOrder()}
             className="cursor-pointer bg-brand-green px-4 py-2 text-[14px] font-bold text-white transition hover:bg-brand-green-deep disabled:opacity-60"
           >
-            {saving ? "সেভ হচ্ছে..." : "✓ ক্রম সেভ করুন"}
+            {saving
+              ? t("Saving...", "সেভ হচ্ছে...")
+              : t("✓ Save Order", "✓ ক্রম সেভ করুন")}
           </button>
         </div>
       </div>
@@ -399,10 +433,16 @@ export default function ReorderPanel({
         <div className="flex flex-col justify-between gap-3 border border-brand-green/40 border-l-4 border-l-brand-green bg-[#f3faf3] px-4 py-3.5 sm:flex-row sm:items-center">
           <div className="text-[13.5px] text-[#1d2327]">
             <p className="font-bold text-brand-green-deep">
-              ডাটাবেজে এখন মাত্র {toBengaliNumber(publishedArticles.length)}টি প্রকাশিত সংবাদ আছে
+              {t(
+                `Only ${publishedArticles.length} published article(s) in database`,
+                `ডাটাবেজে এখন মাত্র ${fmtNum(publishedArticles.length)}টি প্রকাশিত সংবাদ আছে`
+              )}
             </p>
             <p className="mt-0.5 text-[#3c434a]">
-              হোমপেজে থাকা বাকি ডেমো সংবাদগুলো (বাংলাদেশ, খুলনাঞ্চল, আন্তর্জাতিক, স্পোর্টস ইত্যাদি) রিঅর্ডার ও এডিট করতে এক ক্লিকে ডাটাবেজে এনে নিন। আপনার নিজের লেখা সংবাদ অক্ষত থাকবে।
+              {t(
+                "Import the site's starter demo articles into MongoDB with one click to reorder & edit every section. Your own articles remain untouched.",
+                "হোমপেজে থাকা বাকি ডেমো সংবাদগুলো (বাংলাদেশ, খুলনাঞ্চল, আন্তর্জাতিক, স্পোর্টস ইত্যাদি) রিঅর্ডার ও এডিট করতে এক ক্লিকে ডাটাবেজে এনে নিন। আপনার নিজের লেখা সংবাদ অক্ষত থাকবে।"
+              )}
             </p>
           </div>
           <button
@@ -412,8 +452,11 @@ export default function ReorderPanel({
             className="shrink-0 cursor-pointer bg-[#1d2327] px-4 py-2 text-[13.5px] font-bold text-white transition hover:bg-brand-green disabled:opacity-60"
           >
             {seeding
-              ? "ডাটাবেজে আনা হচ্ছে..."
-              : "📥 সাইটের সব ডেমো সংবাদ ডাটাবেজে আনুন"}
+              ? t("Importing...", "ডাটাবেজে আনা হচ্ছে...")
+              : t(
+                  "📥 Import Demo News to DB",
+                  "📥 সাইটের সব ডেমো সংবাদ ডাটাবেজে আনুন"
+                )}
           </button>
         </div>
       )}
@@ -429,7 +472,7 @@ export default function ReorderPanel({
               : "border border-[#c3c4c7] bg-white text-[#1d2327] hover:border-brand-green"
           }`}
         >
-          হোমপেজ লিড ও ফিচার্ড
+          {t("Homepage Lead & Featured", "হোমপেজ লিড ও ফিচার্ড")}
         </button>
         <button
           type="button"
@@ -440,19 +483,19 @@ export default function ReorderPanel({
               : "border border-[#c3c4c7] bg-white text-[#1d2327] hover:border-brand-green"
           }`}
         >
-          বিভাগ অনুযায়ী রিঅর্ডার
+          {t("By Category", "বিভাগ অনুযায়ী রিঅর্ডার")}
         </button>
 
         {mode === "category" && (
           <select
-            aria-label="বিভাগ নির্বাচন করুন"
+            aria-label={t("Select category", "বিভাগ নির্বাচন করুন")}
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
             className="ml-auto border border-brand-green bg-white px-3 py-2 text-[14px] font-semibold text-[#1d2327] outline-none"
           >
             {categoryList.map((cat, idx) => (
               <option key={`${cat.label}-${idx}`} value={cat.label}>
-                {cat.label} ({toBengaliNumber(categoryCounts.get(cat.label) ?? 0)})
+                {cat.label} ({fmtNum(categoryCounts.get(cat.label) ?? 0)})
               </option>
             ))}
           </select>
@@ -478,7 +521,7 @@ export default function ReorderPanel({
                       : "border-slate-200 bg-slate-50 text-slate-400 hover:border-slate-300"
                 }`}
               >
-                {cat.label} ({toBengaliNumber(count)})
+                {cat.label} ({fmtNum(count)})
               </button>
             );
           })}
@@ -490,13 +533,25 @@ export default function ReorderPanel({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c3c4c7] bg-[#f6f7f7] px-4 py-2.5">
           <h2 className="text-[14.5px] font-bold text-[#1d2327]">
             {mode === "homepage"
-              ? `সক্রিয় হোমপেজ ক্রম (${toBengaliNumber(currentSlugs.length)}টি সংবাদ)`
-              : `“${selectedCategory}” বিভাগের ক্রম (${toBengaliNumber(currentSlugs.length)}টি সংবাদ)`}
+              ? t(
+                  `Active Homepage Order (${currentSlugs.length})`,
+                  `সক্রিয় হোমপেজ ক্রম (${fmtNum(currentSlugs.length)}টি সংবাদ)`
+                )
+              : t(
+                  `"${selectedCategory}" Order (${currentSlugs.length})`,
+                  `“${selectedCategory}” বিভাগের ক্রম (${fmtNum(currentSlugs.length)}টি সংবাদ)`
+                )}
           </h2>
           <span className="text-[12.5px] text-[#50575e]">
             {mode === "homepage" && !hasAnyPinnedHome && currentSlugs.length > 0
-              ? "সাজিয়ে ‘✓ ক্রম সেভ করুন’ ক্লিক করলে হোমপেজে পিন হয়ে যাবে"
-              : "সর্বোচ্চ উপরে (১ নং) থাকা সংবাদটি লিড হিসেবে দেখাবে"}
+              ? t(
+                  'Arrange & click "✓ Save Order" to pin on homepage',
+                  "সাজিয়ে ‘✓ ক্রম সেভ করুন’ ক্লিক করলে হোমপেজে পিন হয়ে যাবে"
+                )
+              : t(
+                  "The #1 item at the top displays as the Lead Story",
+                  "সর্বোচ্চ উপরে (১ নং) থাকা সংবাদটি লিড হিসেবে দেখাবে"
+                )}
           </span>
         </div>
 
@@ -504,8 +559,14 @@ export default function ReorderPanel({
           <div className="space-y-3 p-8 text-center text-[14px] text-[#50575e]">
             <p>
               {mode === "homepage"
-                ? "হোমপেজের টপ লিস্টে এখনো কোনো প্রকাশিত সংবাদ নেই।"
-                : `“${selectedCategory}” বিভাগে এখনো কোনো প্রকাশিত সংবাদ নেই।`}
+                ? t(
+                    "No published articles pinned in homepage top list yet.",
+                    "হোমপেজের টপ লিস্টে এখনো কোনো প্রকাশিত সংবাদ নেই।"
+                  )
+                : t(
+                    `No published articles in "${selectedCategory}" yet.`,
+                    `“${selectedCategory}” বিভাগে এখনো কোনো প্রকাশিত সংবাদ নেই।`
+                  )}
             </p>
             {publishedArticles.length < 20 && (
               <button
@@ -515,8 +576,11 @@ export default function ReorderPanel({
                 className="cursor-pointer bg-brand-green px-4 py-2 text-[13.5px] font-bold text-white hover:bg-brand-green-deep disabled:opacity-60"
               >
                 {seeding
-                  ? "ডাটাবেজে আনা হচ্ছে..."
-                  : "📥 সাইটের সব ডেমো সংবাদ ডাটাবেজে আনুন"}
+                  ? t("Importing...", "ডাটাবেজে আনা হচ্ছে...")
+                  : t(
+                      "📥 Import Demo News to DB",
+                      "📥 সাইটের সব ডেমো সংবাদ ডাটাবেজে আনুন"
+                    )}
               </button>
             )}
           </div>
@@ -528,14 +592,14 @@ export default function ReorderPanel({
 
               const slotInfo =
                 mode === "homepage"
-                  ? getHomepageSlotLabel(index)
+                  ? getHomepageSlotLabel(index, t, fmtNum)
                   : index === 0
                     ? {
-                        label: "★ বিভাগীয় লিড",
+                        label: t("★ Category Lead", "★ বিভাগীয় লিড"),
                         badgeClass: "bg-brand-red text-white",
                       }
                     : {
-                        label: `ক্রম ${toBengaliNumber(index + 1)}`,
+                        label: t(`Rank ${index + 1}`, `ক্রম ${fmtNum(index + 1)}`),
                         badgeClass: "bg-brand-green text-white",
                       };
 
@@ -577,7 +641,7 @@ export default function ReorderPanel({
                   {/* Drag Handle + Sharp Thumbnail + Info */}
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <span
-                      title="টেনে অবস্থান পরিবর্তন করুন"
+                      title={t("Drag to reorder", "টেনে অবস্থান পরিবর্তন করুন")}
                       className="cursor-grab select-none text-[18px] font-bold text-slate-400 active:cursor-grabbing"
                     >
                       ⋮⋮
@@ -621,14 +685,14 @@ export default function ReorderPanel({
                         }
                         className="cursor-pointer border border-brand-red bg-white px-2.5 py-1 text-[12px] font-bold text-brand-red transition hover:bg-brand-red hover:text-white"
                       >
-                        ★ লিড করুন
+                        {t("★ Make Lead", "★ লিড করুন")}
                       </button>
                     )}
 
                     <button
                       type="button"
                       disabled={index === 0}
-                      title="এক ধাপ উপরে"
+                      title={t("Move up", "এক ধাপ উপরে")}
                       onClick={() =>
                         updateCurrentSlugs(moveItem(currentSlugs, index, index - 1))
                       }
@@ -640,7 +704,7 @@ export default function ReorderPanel({
                     <button
                       type="button"
                       disabled={index === currentSlugs.length - 1}
-                      title="এক ধাপ নিচে"
+                      title={t("Move down", "এক ধাপ নিচে")}
                       onClick={() =>
                         updateCurrentSlugs(moveItem(currentSlugs, index, index + 1))
                       }
@@ -650,7 +714,7 @@ export default function ReorderPanel({
                     </button>
 
                     <select
-                      aria-label="সরাসরি অবস্থান বাছুন"
+                      aria-label={t("Jump to position", "সরাসরি অবস্থান বাছুন")}
                       value={index}
                       onChange={(e) =>
                         updateCurrentSlugs(
@@ -661,7 +725,7 @@ export default function ReorderPanel({
                     >
                       {currentSlugs.map((_, pos) => (
                         <option key={pos} value={pos}>
-                          পজিশন {toBengaliNumber(pos + 1)}
+                          {t(`Pos ${pos + 1}`, `পজিশন ${fmtNum(pos + 1)}`)}
                         </option>
                       ))}
                     </select>
@@ -676,7 +740,7 @@ export default function ReorderPanel({
                         }
                         className="cursor-pointer border border-[#c3c4c7] bg-white px-2.5 py-1 text-[12px] font-semibold text-[#50575e] transition hover:border-brand-red hover:text-brand-red"
                       >
-                        সরিয়ে নিন
+                        {t("Remove", "সরিয়ে নিন")}
                       </button>
                     )}
                   </div>
@@ -692,20 +756,29 @@ export default function ReorderPanel({
         <div className="border border-[#c3c4c7] bg-white">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#c3c4c7] bg-[#f6f7f7] px-4 py-2.5">
             <h2 className="text-[14.5px] font-bold text-[#1d2327]">
-              অন্যান্য প্রকাশিত সংবাদ থেকে যোগ করুন ({toBengaliNumber(availablePool.length)})
+              {t(
+                `Add from Other Published Articles (${availablePool.length})`,
+                `অন্যান্য প্রকাশিত সংবাদ থেকে যোগ করুন (${fmtNum(availablePool.length)})`
+              )}
             </h2>
             <input
               type="search"
               value={searchPool}
               onChange={(e) => setSearchPool(e.target.value)}
-              placeholder="শিরোনাম বা বিভাগ খুঁজুন..."
+              placeholder={t(
+                "Search headline or category...",
+                "শিরোনাম বা বিভাগ খুঁজুন..."
+              )}
               className="w-full border border-[#8c8f94] bg-white px-2.5 py-1 text-[13.5px] outline-none focus:border-brand-green sm:w-[240px]"
             />
           </div>
 
           {availablePool.length === 0 ? (
             <div className="p-6 text-center text-[13.5px] text-[#50575e]">
-              যোগ করার মতো অতিরিক্ত কোনো প্রকাশিত সংবাদ পাওয়া যায়নি।
+              {t(
+                "No additional published articles available to add.",
+                "যোগ করার মতো অতিরিক্ত কোনো প্রকাশিত সংবাদ পাওয়া যায়নি।"
+              )}
             </div>
           ) : (
             <ul className="divide-y divide-slate-200">
@@ -743,7 +816,7 @@ export default function ReorderPanel({
                       }
                       className="cursor-pointer border border-brand-red bg-white px-2.5 py-1 text-[12px] font-bold text-brand-red transition hover:bg-brand-red hover:text-white"
                     >
-                      + লিডে বসান
+                      {t("+ Set as Lead", "+ লিডে বসান")}
                     </button>
                     <button
                       type="button"
@@ -752,7 +825,7 @@ export default function ReorderPanel({
                       }
                       className="cursor-pointer border border-brand-green bg-white px-2.5 py-1 text-[12px] font-bold text-brand-green transition hover:bg-brand-green hover:text-white"
                     >
-                      + যোগ করুন
+                      {t("+ Add", "+ যোগ করুন")}
                     </button>
                   </div>
                 </li>

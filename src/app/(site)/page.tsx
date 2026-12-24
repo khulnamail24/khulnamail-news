@@ -81,6 +81,7 @@ function HomeSections({
   const pinnedHome = liveArticles
     .filter(
       (item) =>
+        item.category === "টপ নিউজ" ||
         typeof item.homeOrder === "number" ||
         item.section === "lead" ||
         item.section === "featured"
@@ -91,22 +92,22 @@ function HomeSections({
           ? a.homeOrder
           : a.section === "lead"
             ? 1
-            : 999;
+            : 2;
       const bRank =
         typeof b.homeOrder === "number"
           ? b.homeOrder
           : b.section === "lead"
             ? 1
-            : 999;
+            : 2;
       return aRank - bRank;
     });
 
   const leadOverride = pinnedHome.find(
-    (item) => item.homeOrder === 1 || item.section === "lead"
+    (item) => item.section === "lead" || item.homeOrder === 1
   );
-  const liveFeatured = pinnedHome.filter(
-    (item) => item.slug !== leadOverride?.slug
-  );
+  const liveFeatured = pinnedHome
+    .filter((item) => item.slug !== leadOverride?.slug)
+    .slice(0, 9);
   const byCategory = (category: string) =>
     sortByCategoryOrder(
       liveArticles.filter((item) => item.category === category)

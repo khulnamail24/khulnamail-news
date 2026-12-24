@@ -5,9 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useState, type FormEvent } from "react";
+import {
+  AdminLangToggle,
+  useAdminLang,
+} from "@/components/admin/AdminLangContext";
 
 export default function AdminLoginForm() {
   const router = useRouter();
+  const { t } = useAdminLang();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -27,14 +32,21 @@ export default function AdminLoginForm() {
       });
 
       if (!result || result.error) {
-        setError("ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।");
+        setError(
+          t("Invalid email or password.", "ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।")
+        );
         return;
       }
 
       router.replace("/admin");
       router.refresh();
     } catch {
-      setError("সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি।");
+      setError(
+        t(
+          "Could not connect to the server.",
+          "সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি।"
+        )
+      );
     } finally {
       setSubmitting(false);
     }
@@ -43,12 +55,17 @@ export default function AdminLoginForm() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#f0f0f1] px-4 py-10">
       <div className="w-full max-w-[390px]">
+        {/* Language Switcher */}
+        <div className="mb-3 flex justify-end">
+          <AdminLangToggle variant="light" />
+        </div>
+
         {/* Brand Header */}
         <div className="mb-6 flex flex-col items-center text-center">
           <Link href="/" className="mb-3 inline-block">
             <Image
               src="/logo.png"
-              alt="খুলনা মেইল"
+              alt={t("Khulna Mail", "খুলনা মেইল")}
               width={210}
               height={70}
               priority
@@ -56,7 +73,7 @@ export default function AdminLoginForm() {
             />
           </Link>
           <p className="text-[14px] font-semibold text-[#3c434a]">
-            নিউজরুম অ্যাডমিন প্যানেল
+            {t("Newsroom Admin Panel", "নিউজরুম অ্যাডমিন প্যানেল")}
           </p>
         </div>
 
@@ -82,7 +99,7 @@ export default function AdminLoginForm() {
                 htmlFor="admin-email"
                 className="mb-1.5 block text-[14px] font-semibold text-[#1d2327]"
               >
-                ইমেইল (ইউজারনেম)
+                {t("Email (Username)", "ইমেইল (ইউজারনেম)")}
               </label>
               <input
                 id="admin-email"
@@ -102,7 +119,7 @@ export default function AdminLoginForm() {
                 htmlFor="admin-password"
                 className="mb-1.5 block text-[14px] font-semibold text-[#1d2327]"
               >
-                পাসওয়ার্ড
+                {t("Password", "পাসওয়ার্ড")}
               </label>
               <div className="relative">
                 <input
@@ -121,7 +138,7 @@ export default function AdminLoginForm() {
                   onClick={() => setShowPassword((prev) => !prev)}
                   className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 text-[12px] font-semibold text-[#026b06] hover:text-brand-red"
                 >
-                  {showPassword ? "লুকান" : "দেখুন"}
+                  {showPassword ? t("Hide", "লুকান") : t("Show", "দেখুন")}
                 </button>
               </div>
             </div>
@@ -131,7 +148,9 @@ export default function AdminLoginForm() {
               disabled={submitting}
               className="w-full cursor-pointer bg-brand-green px-4 py-2.5 text-[15px] font-bold text-white transition hover:bg-brand-green-deep disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {submitting ? "লগইন হচ্ছে..." : "লগইন করুন"}
+              {submitting
+                ? t("Signing in...", "লগইন হচ্ছে...")
+                : t("Sign In", "লগইন করুন")}
             </button>
           </form>
         </div>
@@ -142,7 +161,7 @@ export default function AdminLoginForm() {
             href="/"
             className="text-[13.5px] font-medium text-[#50575e] transition hover:text-brand-green"
           >
-            ← খুলনা মেইল ওয়েবসাইটে ফিরে যান
+            {t("← Back to Khulna Mail Website", "← খুলনা মেইল ওয়েবসাইটে ফিরে যান")}
           </Link>
         </div>
       </div>
