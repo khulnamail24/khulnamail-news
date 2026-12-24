@@ -3,20 +3,20 @@ import { Suspense } from "react";
 import { LATEST_NEWS } from "@/data/leadNews";
 import { dedupeByHref } from "@/lib/articleDedupe";
 import { getLivePublishedArticles } from "@/lib/liveArticles";
+import { getLiveBreakingHeadlines } from "@/lib/liveHeadlines";
 
 export interface TickerHeadline {
   id: string;
   title: string;
-  href: string;
+  href?: string;
 }
 
-const STATIC_TICKER_ITEMS: TickerHeadline[] = LATEST_NEWS.slice(0, 12).map(
-  (item) => ({
+const STATIC_TICKER_ITEMS: Array<{ id: string; title: string; href: string }> =
+  LATEST_NEWS.slice(0, 12).map((item) => ({
     id: item.id,
     title: item.title,
     href: item.href,
-  })
-);
+  }));
 
 function TickerSequence({
   items,
@@ -30,20 +30,40 @@ function TickerSequence({
       className="flex shrink-0 items-center"
       aria-hidden={duplicate ? "true" : undefined}
     >
-      {items.map((item) => (
-        <Link
-          key={duplicate ? `dup-${item.id}` : item.id}
-          href={item.href}
-          tabIndex={duplicate ? -1 : undefined}
-          className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap px-4 text-[15px] font-medium text-[#141715] transition-colors hover:text-[#CC0000] dark:text-slate-100 dark:hover:text-emerald-400 sm:text-[15.5px]"
-        >
+      {items.map((item) => {
+        const inner = (
+          <>
+            <span
+              className="inline-block h-2.5 w-2.5 shrink-0 bg-[#CC0000]"
+              aria-hidden="true"
+            />
+            <span>{item.title}</span>
+          </>
+        );
+        const key = duplicate ? `dup-${item.id}` : item.id;
+
+        if (item.href) {
+          return (
+            <Link
+              key={key}
+              href={item.href}
+              tabIndex={duplicate ? -1 : undefined}
+              className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap px-4 text-[15px] font-medium text-[#141715] transition-colors hover:text-[#CC0000] dark:text-slate-100 dark:hover:text-emerald-400 sm:text-[15.5px]"
+            >
+              {inner}
+            </Link>
+          );
+        }
+
+        return (
           <span
-            className="inline-block h-2.5 w-2.5 shrink-0 bg-[#CC0000]"
-            aria-hidden="true"
-          />
-          <span>{item.title}</span>
-        </Link>
-      ))}
+            key={key}
+            className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap px-4 text-[15px] font-medium text-[#141715] dark:text-slate-100 sm:text-[15.5px]"
+          >
+            {inner}
+          </span>
+        );
+      })}
     </div>
   );
 }
@@ -79,8 +99,13 @@ function BreakingTickerBar({ items }: { items: TickerHeadline[] }) {
 }
 
 async function LiveBreakingTicker() {
+  const managed = await getLiveBreakingHeadlines(25);
+  if (managed.length > 0) {
+    return <BreakingTickerBar items={managed} />;
+  }
+
   const liveArticles = await getLivePublishedArticles(15);
-  const liveItems: TickerHeadline[] = liveArticles.map((article) => ({
+  const liveItems = liveArticles.map((article) => ({
     id: article.id,
     title: article.title,
     href: article.href,

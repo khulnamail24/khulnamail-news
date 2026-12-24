@@ -22,6 +22,7 @@ import CategoriesNavPanel from "@/components/admin/CategoriesNavPanel";
 import ClassicRichEditor, {
   type InlineMediaAsset,
 } from "@/components/admin/ClassicRichEditor";
+import HeadlinesManagerPanel from "@/components/admin/HeadlinesManagerPanel";
 import MultimediaPanel from "@/components/admin/MultimediaPanel";
 import ReorderPanel from "@/components/admin/ReorderPanel";
 import UsersManagerPanel from "@/components/admin/UsersManagerPanel";
@@ -47,6 +48,7 @@ type AdminView =
   | "editor"
   | "categories"
   | "reorder"
+  | "headlines"
   | "shorts"
   | "photos"
   | "videos"
@@ -1059,6 +1061,7 @@ export default function AdminDashboard() {
       icon: "☰",
     },
     { id: "reorder", label: t("Reorder", "রিঅর্ডার"), icon: "⇅" },
+    { id: "headlines", label: t("Headlines", "শিরোনাম"), icon: "⚡" },
     { id: "shorts", label: t("Shorts", "শর্টস"), icon: "▶" },
     { id: "photos", label: t("Photos", "ফটো"), icon: "⊞" },
     { id: "videos", label: t("Videos", "ভিডিও"), icon: "▷" },
@@ -2379,6 +2382,15 @@ export default function AdminDashboard() {
               articles={articles}
               categories={editorCategories}
               onSaved={() => loadArticles({ status: "all", category: "", q: "" })}
+              onNotice={showNotice}
+              onUnauthorized={() => router.replace("/admin/login")}
+            />
+          )}
+
+          {/* VIEW 3.55: HEADLINES (Bottom Breaking Ticker Manager) */}
+          {view === "headlines" && (
+            <HeadlinesManagerPanel
+              articles={articles}
               onNotice={showNotice}
               onUnauthorized={() => router.replace("/admin/login")}
             />
