@@ -21,6 +21,13 @@ async function connectWithDnsFallback(uri: string, dbName: string) {
   const options = {
     dbName,
     bufferCommands: false,
+    serverSelectionTimeoutMS: 8000,
+    connectTimeoutMS: 8000,
+    socketTimeoutMS: 20000,
+    maxPoolSize: 10,
+    minPoolSize: 0,
+    maxIdleTimeMS: 30000,
+    family: 4,
   };
 
   try {
@@ -48,8 +55,14 @@ export async function connectToDatabase(): Promise<typeof mongoose> {
     throw new Error("Missing MONGODB_URI environment variable.");
   }
 
-  if (cached.conn) {
+  // Reconnect automatically if a frozen serverless container dropped its socket
+  if (cached.conn && mongoose.connection.readyState === 1) {
     return cached.conn;
+  }
+
+  if (cached.conn && mongoose.connection.readyState !== 1) {
+    cached.conn = null;
+    cached.promise = null;
   }
 
   if (!cached.promise) {

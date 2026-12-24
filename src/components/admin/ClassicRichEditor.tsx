@@ -163,7 +163,10 @@ export default function ClassicRichEditor({
   }, [editorKey, mode]);
 
   const stats = useMemo(() => countWordsAndChars(value), [value]);
-  const sanitizedPreview = useMemo(() => sanitizeArticleHtml(value), [value]);
+  const sanitizedPreview = useMemo(
+    () => (mode === "preview" ? sanitizeArticleHtml(value) : ""),
+    [mode, value]
+  );
 
   function saveSelection() {
     if (typeof window === "undefined") return;
@@ -346,6 +349,32 @@ export default function ClassicRichEditor({
   }
 
   function handlePaste(event: ClipboardEvent<HTMLDivElement>) {
+    const items = Array.from(event.clipboardData.items ?? []);
+    const hasImageFile = items.some((item) => item.type.startsWith("image/"));
+    const htmlData = event.clipboardData.getData("text/html") || "";
+    const hasBase64Img = /<img[^>]+src=["']data:image\//i.test(htmlData);
+
+    if (hasImageFile || hasBase64Img) {
+      event.preventDefault();
+      if (htmlData && hasBase64Img) {
+        const stripped = htmlData.replace(
+          /<img[^>]+src=["']data:image\/[^"']*["'][^>]*>/gi,
+          ""
+        );
+        const safe = sanitizeArticleHtml(stripped);
+        if (safe) {
+          insertHtmlAtCursor(safe);
+          return;
+        }
+      }
+      const plain = event.clipboardData.getData("text/plain");
+      if (plain) {
+        document.execCommand("insertText", false, plain);
+        emitEditorHtml();
+      }
+      return;
+    }
+
     if (!pasteAsPlainText) return;
     event.preventDefault();
     const plain = event.clipboardData.getData("text/plain");

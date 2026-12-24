@@ -28,7 +28,10 @@ interface ArticleCreatePayload {
   isPublished?: boolean;
 }
 
+export const maxDuration = 30;
+
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
+const MAX_CONTENT_HTML_BYTES = 1.5 * 1024 * 1024; // 1.5 MB
 
 function buildSlug(input: string): string {
   const cleaned = input
@@ -61,6 +64,7 @@ export async function GET(request: Request) {
     const section = searchParams.get("section")?.trim();
     const statusParam = searchParams.get("status")?.trim();
     const q = searchParams.get("q")?.trim();
+    const fieldsParam = searchParams.get("fields")?.trim();
     const limitParam = Number(searchParams.get("limit") ?? "20");
     const limit = Number.isFinite(limitParam)
       ? Math.max(1, Math.min(250, limitParam))
@@ -91,10 +95,11 @@ export async function GET(request: Request) {
       ];
     }
 
-    const articles = await Article.find(filter)
-      .sort({ createdAt: -1 })
-      .limit(limit)
-      .lean();
+    const query = Article.find(filter).sort({ createdAt: -1 }).limit(limit);
+    if (fieldsParam === "summary") {
+      query.select("-contentHtml -paragraphs");
+    }
+    const articles = await query.lean();
 
     if (
       authed &&
@@ -155,6 +160,19 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "শিরোনাম, বিভাগ এবং ফিচার্ড ইমেজ অবশ্যই দিতে হবে।" },
         { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    if (
+      typeof body.contentHtml === "string" &&
+      Buffer.byteLength(body.contentHtml, "utf8") > MAX_CONTENT_HTML_BYTES
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "সংবাদের লেখার আকার অনেক বড় (১.৫ MB-এর বেশি)। সরাসরি কপি-পেস্ট করা ছবি সরিয়ে Add Media বাটন ব্যবহার করে ImageKit থেকে ছবি যুক্ত করুন।",
+        },
+        { status: 413, headers: NO_STORE_HEADERS }
       );
     }
 
@@ -248,6 +266,8 @@ export async function POST(request: Request) {
 
     try {
       revalidatePath("/");
+      revalidatePath(`/news/${article.slug}`);
+      revalidatePath("/category/[slug]", "page");
     } catch {
       // Ignore revalidation errors outside Next.js request context
     }

@@ -5,6 +5,8 @@ import { isAdminAuthenticated } from "@/lib/adminAuth";
 import { connectToDatabase } from "@/lib/mongodb";
 import { Advertisement } from "@/models/Advertisement";
 
+export const maxDuration = 30;
+
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 
 interface CreateAdPayload {

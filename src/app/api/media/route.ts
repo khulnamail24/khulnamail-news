@@ -3,6 +3,8 @@ import { isAdminAuthenticated } from "@/lib/adminAuth";
 import { deleteImageFromImageKit, getImageKitClient } from "@/lib/imagekit";
 import type { FileObject } from "imagekit/dist/libs/interfaces/FileDetails";
 
+export const maxDuration = 30;
+
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 
 export async function GET(request: Request) {

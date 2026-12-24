@@ -4,6 +4,8 @@ import { isAdminAuthenticated } from "@/lib/adminAuth";
 import { connectToDatabase } from "@/lib/mongodb";
 import { Article } from "@/models/Article";
 
+export const maxDuration = 30;
+
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 
 interface ReorderPayload {

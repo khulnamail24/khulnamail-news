@@ -6,6 +6,8 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { paragraphsToHtml } from "@/lib/sanitizeHtml";
 import { Article } from "@/models/Article";
 
+export const maxDuration = 30;
+
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 
 const CATEGORY_NORMALIZE: Record<string, { label: string; href: string }> = {

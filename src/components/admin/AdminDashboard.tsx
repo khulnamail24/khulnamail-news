@@ -31,6 +31,7 @@ import {
   formatDateShort,
   slugifyHeadline,
 } from "@/lib/adminConstants";
+import { parseJsonSafe, uploadImageSmart } from "@/lib/clientUpload";
 import {
   extractParagraphsFromHtml,
   paragraphsToHtml,
@@ -65,7 +66,7 @@ interface AdminArticle {
   caption?: string;
   reporter?: string;
   publishedAt?: string;
-  paragraphs: string[];
+  paragraphs?: string[];
   contentHtml?: string;
   quote?: string;
   tags: string[];
@@ -126,6 +127,7 @@ interface EditorFormState {
 
 const LAST_REPORTER_KEY = "khulnamail-last-reporter";
 const SAVED_REPORTERS_KEY = "khulnamail-saved-reporters";
+const UNSAVED_DRAFT_KEY = "khulnamail-unsaved-draft";
 
 function readLastReporter(): string {
   if (typeof window === "undefined") return "";
@@ -281,6 +283,7 @@ export default function AdminDashboard() {
   const [editorKey, setEditorKey] = useState(1);
   const [tagInput, setTagInput] = useState("");
   const [saving, setSaving] = useState(false);
+  const [loadingArticleBody, setLoadingArticleBody] = useState(false);
   const [imageUploading, setImageUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [authorBoxOpen, setAuthorBoxOpen] = useState(true);
@@ -349,6 +352,7 @@ export default function AdminDashboard() {
         const params = new URLSearchParams();
         params.set("status", targetStatus);
         params.set("limit", "250");
+        params.set("fields", "summary");
         if (targetCategory) params.set("category", targetCategory);
         if (targetQ.trim()) params.set("q", targetQ.trim());
 
@@ -359,17 +363,17 @@ export default function AdminDashboard() {
           router.replace("/admin/login");
           return;
         }
-        const data = (await res.json()) as {
+        const data = await parseJsonSafe<{
           articles?: AdminArticle[];
           counts?: ArticleCounts;
           error?: string;
-        };
+        }>(res);
         if (!res.ok) {
-          showNotice("error", data.error || "সংবাদ তালিকা লোড করা যায়নি।");
+          showNotice("error", data?.error || "সংবাদ তালিকা লোড করা যায়নি।");
           return;
         }
-        setArticles(data.articles ?? []);
-        if (data.counts) {
+        setArticles(data?.articles ?? []);
+        if (data?.counts) {
           setCounts(data.counts);
         }
       } catch {
@@ -441,9 +445,10 @@ export default function AdminDashboard() {
     let active = true;
 
     async function loadInitialData() {
-      const [articlesRes, mediaRes, healthRes, catsRes] = await Promise.allSettled([
-        fetch("/api/articles?status=all&limit=250", { cache: "no-store" }),
-        fetch("/api/media?limit=48", { cache: "no-store" }),
+      const [articlesRes, healthRes, catsRes] = await Promise.allSettled([
+        fetch("/api/articles?status=all&limit=250&fields=summary", {
+          cache: "no-store",
+        }),
         fetch("/api/health", { cache: "no-store" }),
         fetch("/api/categories?status=all", { cache: "no-store" }),
       ]);
@@ -456,37 +461,30 @@ export default function AdminDashboard() {
           return;
         }
         if (articlesRes.value.ok) {
-          const articlesData = (await articlesRes.value.json()) as {
+          const articlesData = await parseJsonSafe<{
             articles?: AdminArticle[];
             counts?: ArticleCounts;
-          };
-          setArticles(articlesData.articles ?? []);
-          if (articlesData.counts) setCounts(articlesData.counts);
+          }>(articlesRes.value);
+          setArticles(articlesData?.articles ?? []);
+          if (articlesData?.counts) setCounts(articlesData.counts);
         }
       }
 
-      if (mediaRes.status === "fulfilled" && mediaRes.value.ok) {
-        const mediaData = (await mediaRes.value.json()) as {
-          files?: MediaItem[];
-        };
-        setMediaFiles(mediaData.files ?? []);
-      }
-
       if (healthRes.status === "fulfilled") {
-        const healthData = (await healthRes.value.json()) as HealthStatus;
-        setHealth(healthData);
+        const healthData = await parseJsonSafe<HealthStatus>(healthRes.value);
+        if (healthData) setHealth(healthData);
       }
 
       if (catsRes.status === "fulfilled" && catsRes.value.ok) {
-        const catsData = (await catsRes.value.json()) as {
+        const catsData = await parseJsonSafe<{
           items?: Array<{
             name: string;
             href: string;
             showInEditor: boolean;
             isActive: boolean;
           }>;
-        };
-        const mapped = mapUniqueEditorCategories(catsData.items);
+        }>(catsRes.value);
+        const mapped = mapUniqueEditorCategories(catsData?.items);
         if (mapped.length > 0) {
           setEditorCategories(mapped);
         }
@@ -513,9 +511,15 @@ export default function AdminDashboard() {
       editorCategories[0] ??
       ADMIN_CATEGORIES[0];
 
-    const initialHtml = article.contentHtml?.trim()
-      ? article.contentHtml
-      : paragraphsToHtml(article.paragraphs ?? []);
+    const hasBody =
+      Boolean(article.contentHtml?.trim()) ||
+      (Array.isArray(article.paragraphs) && article.paragraphs.length > 0);
+
+    const initialHtml = hasBody
+      ? article.contentHtml?.trim()
+        ? article.contentHtml
+        : paragraphsToHtml(article.paragraphs ?? [])
+      : "";
 
     setForm({
       originalSlug: article.slug,
@@ -540,6 +544,54 @@ export default function AdminDashboard() {
     setTagInput("");
     setView("editor");
     setSidebarOpen(false);
+
+    // Fetch full article body on demand when opened from summary list
+    if (!hasBody) {
+      setLoadingArticleBody(true);
+      void fetch(`/api/articles/${encodeURIComponent(article.slug)}`, {
+        cache: "no-store",
+      })
+        .then(async (res) => {
+          if (res.status === 401) {
+            router.replace("/admin/login");
+            return;
+          }
+          const data = await parseJsonSafe<{
+            article?: AdminArticle;
+            error?: string;
+          }>(res);
+          if (!res.ok || !data?.article) {
+            showNotice(
+              "error",
+              data?.error || "সংবাদের পূর্ণ বিবরণ লোড করা যায়নি।"
+            );
+            return;
+          }
+          const full = data.article;
+          const loadedHtml = full.contentHtml?.trim()
+            ? full.contentHtml
+            : paragraphsToHtml(full.paragraphs ?? []);
+
+          setForm((prev) =>
+            prev.originalSlug === article.slug
+              ? {
+                  ...prev,
+                  body: (full.paragraphs ?? []).join("\n\n"),
+                  contentHtml: loadedHtml,
+                  quote: full.quote ?? prev.quote,
+                  reporter: full.reporter ?? prev.reporter,
+                }
+              : prev
+          );
+          setEditorKey((prev) => prev + 1);
+        })
+        .catch(() => {
+          showNotice("error", "সংবাদের পূর্ণ বিবরণ আনতে সমস্যা হয়েছে।");
+        })
+        .finally(() => {
+          setLoadingArticleBody(false);
+        });
+    }
   }
 
   async function handleLogout() {
@@ -549,42 +601,24 @@ export default function AdminDashboard() {
   }
 
   async function uploadFileToImageKit(file: File): Promise<MediaItem | null> {
-    if (!file.type.startsWith("image/")) {
-      showNotice("error", "শুধুমাত্র ইমেজ ফাইল (JPG, PNG, WebP) আপলোড করা যাবে।");
-      return null;
-    }
-
-    const fd = new FormData();
-    fd.append("file", file);
-    fd.append("folder", "/khulnamail/news");
-
-    const res = await fetch("/api/upload", { method: "POST", body: fd });
-    if (res.status === 401) {
-      router.replace("/admin/login");
-      return null;
-    }
-    const data = (await res.json()) as {
-      url?: string;
-      fileId?: string;
-      width?: number;
-      height?: number;
-      thumbnailUrl?: string;
-      error?: string;
-    };
-
-    if (!res.ok || !data.url || !data.fileId) {
-      showNotice("error", data.error || "ছবি আপলোড করতে সমস্যা হয়েছে।");
+    const result = await uploadImageSmart(file, "/khulnamail/news");
+    if (!result.ok) {
+      if (result.unauthorized) {
+        router.replace("/admin/login");
+        return null;
+      }
+      showNotice("error", result.error);
       return null;
     }
 
     const item: MediaItem = {
-      fileId: data.fileId,
-      name: file.name,
-      url: data.url,
-      thumbnailUrl: data.thumbnailUrl || data.url,
-      width: data.width ?? 0,
-      height: data.height ?? 0,
-      size: file.size,
+      fileId: result.data.fileId,
+      name: result.data.name,
+      url: result.data.url,
+      thumbnailUrl: result.data.thumbnailUrl,
+      width: result.data.width,
+      height: result.data.height,
+      size: result.data.size,
       createdAt: new Date().toISOString(),
     };
     setMediaFiles((prev) => [item, ...prev]);
@@ -604,6 +638,8 @@ export default function AdminDashboard() {
         }));
         showNotice("success", "ছবিটি ImageKit-এ সফলভাবে আপলোড হয়েছে!");
       }
+    } catch {
+      showNotice("error", "ছবি আপলোডের সময় ত্রুটি ঘটেছে। আবার চেষ্টা করুন।");
     } finally {
       setImageUploading(false);
       if (featuredInputRef.current) featuredInputRef.current.value = "";
@@ -618,6 +654,8 @@ export default function AdminDashboard() {
       if (uploaded) {
         showNotice("success", "নতুন ছবি মিডিয়া লাইব্রেরিতে যুক্ত হয়েছে।");
       }
+    } catch {
+      showNotice("error", "ছবি আপলোডের সময় ত্রুটি ঘটেছে। আবার চেষ্টা করুন।");
     } finally {
       setMediaUploading(false);
       if (mediaPageInputRef.current) mediaPageInputRef.current.value = "";
@@ -665,6 +703,8 @@ export default function AdminDashboard() {
             : "ছবিটি ImageKit-এ আপলোড করে ফিচার্ড ইমেজ হিসেবে বসানো হয়েছে!"
         );
       }
+    } catch {
+      showNotice("error", "ছবি আপলোডের সময় ত্রুটি ঘটেছে। আবার চেষ্টা করুন।");
     } finally {
       setModalUploading(false);
       if (modalUploadInputRef.current) modalUploadInputRef.current.value = "";
@@ -698,6 +738,16 @@ export default function AdminDashboard() {
   async function handleSaveArticle(publishOverride?: boolean) {
     const targetPublished =
       typeof publishOverride === "boolean" ? publishOverride : form.isPublished;
+
+    if (imageUploading) {
+      showNotice("error", "ছবি আপলোড সম্পন্ন হওয়া পর্যন্ত অপেক্ষা করুন।");
+      return;
+    }
+
+    if (loadingArticleBody) {
+      showNotice("error", "সংবাদের বিবরণ এখনো লোড হচ্ছে। অনুগ্রহ করে অপেক্ষা করুন।");
+      return;
+    }
 
     if (!form.title.trim()) {
       showNotice("error", "অনুগ্রহ করে সংবাদের শিরোনাম লিখুন।");
@@ -750,40 +800,96 @@ export default function AdminDashboard() {
         : "/api/articles";
       const method = isEditing ? "PATCH" : "POST";
 
-      const res = await fetch(endpoint, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 25000);
+      let res: Response;
+      try {
+        res = await fetch(endpoint, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
 
       if (res.status === 401) {
+        try {
+          window.localStorage.setItem(UNSAVED_DRAFT_KEY, JSON.stringify(form));
+        } catch {
+          // Ignore storage restrictions
+        }
+        showNotice(
+          "error",
+          "আপনার লগইন সেশন শেষ হয়ে গেছে। আবার লগইন করে পোস্ট করুন।"
+        );
         router.replace("/admin/login");
         return;
       }
 
-      const data = (await res.json()) as {
-        article?: AdminArticle;
-        error?: string;
-      };
-
-      if (!res.ok || !data.article) {
-        showNotice("error", data.error || "সংবাদ সংরক্ষণ ব্যর্থ হয়েছে।");
+      if (res.status === 413) {
+        showNotice(
+          "error",
+          "পোস্টের আকার সার্ভার সীমার (৪.৫ MB) চেয়ে বড়। লেখার ভেতরে সরাসরি পেস্ট করা ছবি সরিয়ে Add Media ব্যবহার করুন।"
+        );
         return;
       }
 
+      const data = await parseJsonSafe<{
+        article?: AdminArticle;
+        error?: string;
+      }>(res);
+
+      if (!res.ok || !data?.article) {
+        showNotice(
+          "error",
+          data?.error ||
+            (res.status === 504
+              ? "সার্ভার থেকে উত্তর আসতে বেশি সময় লেগেছে (Timeout)। অনুগ্রহ করে আবার চেষ্টা করুন।"
+              : "সংবাদ সংরক্ষণ ব্যর্থ হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।")
+        );
+        return;
+      }
+
+      const savedArticle = data.article;
       const trimmedReporter = form.reporter.trim();
       if (trimmedReporter) {
         writeLastReporter(trimmedReporter);
         setSavedReporters(addSavedReporterHistory(trimmedReporter));
       }
 
+      try {
+        window.localStorage.removeItem(UNSAVED_DRAFT_KEY);
+      } catch {
+        // Ignore storage errors
+      }
+
+      // Optimistically update articles list & counts immediately
+      setArticles((prev) => {
+        const idx = prev.findIndex((a) => a.slug === form.originalSlug || a.slug === savedArticle.slug);
+        if (idx === -1) {
+          return [savedArticle, ...prev];
+        }
+        const next = [...prev];
+        next[idx] = { ...next[idx], ...savedArticle };
+        return next;
+      });
+      if (!isEditing) {
+        setCounts((prev) => ({
+          total: prev.total + 1,
+          published: prev.published + (savedArticle.isPublished ? 1 : 0),
+          draft: prev.draft + (savedArticle.isPublished ? 0 : 1),
+        }));
+      }
+
       setForm((prev) => ({
         ...prev,
-        originalSlug: data.article!.slug,
-        slug: data.article!.slug,
+        originalSlug: savedArticle.slug,
+        slug: savedArticle.slug,
         slugEditedManually: true,
-        reporter: data.article!.reporter ?? prev.reporter,
-        isPublished: data.article!.isPublished,
+        reporter: savedArticle.reporter ?? prev.reporter,
+        isPublished: savedArticle.isPublished,
       }));
 
       showNotice(
@@ -796,8 +902,14 @@ export default function AdminDashboard() {
       );
 
       void loadArticles();
-    } catch {
-      showNotice("error", "সংবাদ সংরক্ষণের সময় সার্ভার ত্রুটি ঘটেছে।");
+    } catch (error) {
+      const isTimeout = error instanceof Error && error.name === "AbortError";
+      showNotice(
+        "error",
+        isTimeout
+          ? "সংবাদ প্রকাশ করতে বেশি সময় লেগেছে (Timeout)। আপনার ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।"
+          : "সংবাদ সংরক্ষণের সময় সার্ভার ত্রুটি ঘটেছে। অনুগ্রহ করে আবার চেষ্টা করুন।"
+      );
     } finally {
       setSaving(false);
     }
@@ -1087,11 +1199,11 @@ export default function AdminDashboard() {
 
         {/* Main Content Workspace */}
         <main className="min-w-0 flex-1 p-4 sm:p-6">
-          {/* Global Feedback Notice */}
+          {/* Global Feedback Notice (sticky so errors/success stay visible while scrolled) */}
           {notice && (
             <div
               role="status"
-              className={`mb-5 flex items-center justify-between border-l-4 bg-white px-4 py-3 text-[14px] font-semibold shadow-sm ${
+              className={`sticky top-[56px] z-30 mb-5 flex items-center justify-between border-l-4 bg-white px-4 py-3 text-[14px] font-semibold shadow-md ${
                 notice.type === "success"
                   ? "border-brand-green text-brand-green-deep"
                   : "border-brand-red text-[#b30000]"
@@ -1614,6 +1726,11 @@ export default function AdminDashboard() {
                   </div>
 
                   {/* WordPress Classic TinyMCE Rich Editor */}
+                  {loadingArticleBody && (
+                    <div className="border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] font-semibold text-amber-800">
+                      সংবাদের পূর্ণ বিবরণ ডাটাবেজ থেকে লোড হচ্ছে...
+                    </div>
+                  )}
                   <ClassicRichEditor
                     value={form.contentHtml}
                     editorKey={editorKey}
@@ -1624,7 +1741,7 @@ export default function AdminDashboard() {
                       inlineMediaCallbackRef.current = insertMedia;
                       setMediaPickerMode("inline");
                       setMediaPickerOpen(true);
-                      void loadMedia();
+                      if (mediaFiles.length === 0) void loadMedia();
                     }}
                     title={form.title}
                     category={form.category}
@@ -1949,7 +2066,7 @@ export default function AdminDashboard() {
                         onClick={() => {
                           setMediaPickerMode("featured");
                           setMediaPickerOpen(true);
-                          void loadMedia();
+                          if (mediaFiles.length === 0) void loadMedia();
                         }}
                         className="w-full cursor-pointer border border-[#2271b1] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#2271b1] transition hover:bg-[#2271b1] hover:text-white"
                       >

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import { AD_SLOTS, getAdSlotMeta, type AdSlotKey } from "@/lib/adSlots";
+import { uploadImageSmart } from "@/lib/clientUpload";
 
 interface AdminAd {
   _id: string;
@@ -139,33 +140,19 @@ export default function AdsManagerPanel({
 
   async function handleBannerUpload(file: File | undefined) {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      onNotice("error", "শুধুমাত্র ইমেজ ফাইল (JPG, PNG, WebP, GIF) আপলোড করা যাবে।");
-      return;
-    }
-
     setUploading(true);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("folder", "/khulnamail/ads");
-
-      const res = await fetch("/api/upload", { method: "POST", body: fd });
-      if (res.status === 401) {
-        onUnauthorized();
+      const result = await uploadImageSmart(file, "/khulnamail/ads");
+      if (!result.ok) {
+        if (result.unauthorized) {
+          onUnauthorized();
+          return;
+        }
+        onNotice("error", result.error);
         return;
       }
-      const data = (await res.json()) as {
-        url?: string;
-        fileId?: string;
-        error?: string;
-      };
-      if (!res.ok || !data.url) {
-        onNotice("error", data.error || "ব্যানার ছবি আপলোড ব্যর্থ হয়েছে।");
-        return;
-      }
-      setImage(data.url);
-      setImageFileId(data.fileId || "");
+      setImage(result.data.url);
+      setImageFileId(result.data.fileId);
       onNotice("success", "বিজ্ঞাপনের ব্যানার ImageKit-এ আপলোড হয়েছে!");
     } catch {
       onNotice("error", "ছবি আপলোডের সময় সার্ভার ত্রুটি ঘটেছে।");

@@ -10,6 +10,8 @@ import {
 } from "@/lib/sanitizeHtml";
 import { Article } from "@/models/Article";
 
+export const maxDuration = 30;
+
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 
 const REQUIRED_STRING_FIELDS = [
@@ -223,6 +225,11 @@ export async function PATCH(
 
     try {
       revalidatePath("/");
+      revalidatePath(`/news/${existing.slug}`);
+      if (article?.slug && article.slug !== existing.slug) {
+        revalidatePath(`/news/${article.slug}`);
+      }
+      revalidatePath("/category/[slug]", "page");
     } catch {
       // Ignore revalidation errors outside Next.js request context
     }
@@ -279,6 +286,8 @@ export async function DELETE(
 
     try {
       revalidatePath("/");
+      revalidatePath(`/news/${deleted.slug}`);
+      revalidatePath("/category/[slug]", "page");
     } catch {
       // Ignore revalidation errors outside Next.js request context
     }

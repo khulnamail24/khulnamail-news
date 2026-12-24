@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { uploadImageSmart } from "@/lib/clientUpload";
 import { extractYouTubeId, getYouTubeThumbnailUrl } from "@/lib/youtube";
 import type { MediaPostType } from "@/models/MediaPost";
 
@@ -216,30 +217,16 @@ export default function MultimediaPanel({
     file: File,
     folder: string
   ): Promise<{ url: string; fileId: string } | null> {
-    if (!file.type.startsWith("image/")) {
-      onNotice("error", "শুধুমাত্র ইমেজ ফাইল (JPG, PNG, WebP) আপলোড করা যাবে।");
+    const result = await uploadImageSmart(file, folder);
+    if (!result.ok) {
+      if (result.unauthorized) {
+        onUnauthorized();
+        return null;
+      }
+      onNotice("error", result.error);
       return null;
     }
-
-    const fd = new FormData();
-    fd.append("file", file);
-    fd.append("folder", folder);
-
-    const res = await fetch("/api/upload", { method: "POST", body: fd });
-    if (res.status === 401) {
-      onUnauthorized();
-      return null;
-    }
-    const data = (await res.json()) as {
-      url?: string;
-      fileId?: string;
-      error?: string;
-    };
-    if (!res.ok || !data.url) {
-      onNotice("error", data.error || "ছবি আপলোড ব্যর্থ হয়েছে।");
-      return null;
-    }
-    return { url: data.url, fileId: data.fileId || "" };
+    return { url: result.data.url, fileId: result.data.fileId };
   }
 
   async function handleThumbnailUpload(file: File | undefined) {

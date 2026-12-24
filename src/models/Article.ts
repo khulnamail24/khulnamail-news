@@ -125,5 +125,14 @@ const ArticleSchema = new Schema<IArticle>(
   }
 );
 
+ArticleSchema.index({ isPublished: 1, createdAt: -1 });
+ArticleSchema.index({
+  category: 1,
+  isPublished: 1,
+  categoryOrder: 1,
+  createdAt: -1,
+});
+ArticleSchema.index({ createdAt: -1 });
+
 export const Article: Model<IArticle> =
   mongoose.models.Article || mongoose.model<IArticle>("Article", ArticleSchema);

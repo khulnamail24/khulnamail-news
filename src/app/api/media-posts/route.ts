@@ -10,6 +10,8 @@ import {
   type MediaPostType,
 } from "@/models/MediaPost";
 
+export const maxDuration = 30;
+
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 
 function isValidType(value: string): value is MediaPostType {
