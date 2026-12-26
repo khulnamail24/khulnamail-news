@@ -81,52 +81,53 @@ export default function Footer() {
           className="pointer-events-none absolute inset-0 overflow-hidden"
           aria-hidden="true"
         >
-          <div className="absolute inset-0 bg-[url('/images/header-dot-map.svg')] bg-cover bg-center bg-no-repeat opacity-[0.34] dark:opacity-[0.18]" />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(247,249,247,0.72)_0%,rgba(247,249,247,0.32)_55%,rgba(247,249,247,0.08)_100%)] dark:bg-[radial-gradient(ellipse_at_center,rgba(20,24,32,0.75)_0%,rgba(20,24,32,0.35)_55%,rgba(20,24,32,0.1)_100%)]" />
+          <div className="absolute inset-0 bg-[url('/images/header-dot-map.svg')] bg-cover bg-center bg-no-repeat opacity-[0.42] dark:opacity-[0.22]" />
         </div>
 
         <div className="relative z-10 mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
-          <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-12">
+          <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-2 lg:grid-cols-12">
             {/* Column 1: Brand & Office Info */}
             <div className="lg:col-span-4">
-              <Link href="/" aria-label="খুলনা মেইল হোম" className="inline-block">
-                <Image
-                  src="/logo.png"
-                  alt="খুলনা মেইল"
-                  width={1024}
-                  height={341}
-                  className="h-[56px] w-auto"
-                />
-              </Link>
+              <div className="max-w-sm bg-[#F7F9F7] px-3 py-2 shadow-[0_0_18px_8px_#F7F9F7] dark:bg-[#141820] dark:shadow-[0_0_18px_8px_#141820]">
+                <Link href="/" aria-label="খুলনা মেইল হোম" className="inline-block">
+                  <Image
+                    src="/logo.png"
+                    alt="খুলনা মেইল"
+                    width={1024}
+                    height={341}
+                    className="h-[56px] w-auto"
+                  />
+                </Link>
 
-              <p className="mt-3 max-w-sm text-[15px] leading-[1.6] text-slate-600 dark:text-slate-300">
-                সত্য ও বস্তুনিষ্ঠ সংবাদের নির্ভরযোগ্য ঠিকানা। খুলনাসহ সারাদেশের সর্বশেষ সংবাদ
-                পড়ুন খুলনা মেইলে।
-              </p>
+                <p className="mt-3 text-[15px] leading-[1.6] text-slate-600 dark:text-slate-300">
+                  সত্য ও বস্তুনিষ্ঠ সংবাদের নির্ভরযোগ্য ঠিকানা। খুলনাসহ সারাদেশের সর্বশেষ সংবাদ
+                  পড়ুন খুলনা মেইলে।
+                </p>
 
-              <div className="mt-4 space-y-1.5 text-[14px] text-slate-700 dark:text-slate-300">
-                <p>
-                  <span className="font-bold text-slate-900 dark:text-white">
-                    কার্যালয়:
-                  </span>{" "}
-                  কেডিএ এভিনিউ, খুলনা-৯১০০
-                </p>
-                <p>
-                  <span className="font-bold text-slate-900 dark:text-white">
-                    ইমেইল:
-                  </span>{" "}
-                  <a
-                    href="mailto:khulnamail24@gmail.com"
-                    className="transition hover:text-brand-green dark:hover:text-emerald-400"
-                  >
-                    khulnamail24@gmail.com
-                  </a>
-                </p>
+                <div className="mt-4 space-y-1.5 text-[14px] text-slate-700 dark:text-slate-300">
+                  <p>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      কার্যালয়:
+                    </span>{" "}
+                    কেডিএ এভিনিউ, খুলনা-৯১০০
+                  </p>
+                  <p>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      ইমেইল:
+                    </span>{" "}
+                    <a
+                      href="mailto:khulnamail24@gmail.com"
+                      className="transition hover:text-brand-green dark:hover:text-emerald-400"
+                    >
+                      khulnamail24@gmail.com
+                    </a>
+                  </p>
+                </div>
               </div>
             </div>
 
             {/* Column 2: Categories */}
-            <div className="lg:col-span-3">
+            <div className="self-start bg-[#F7F9F7] px-3 py-2 shadow-[0_0_18px_8px_#F7F9F7] dark:bg-[#141820] dark:shadow-[0_0_18px_8px_#141820] lg:col-span-3">
               <h3 className="mb-3 border-b-2 border-brand-green pb-1.5 text-[17px] font-bold text-[#141715] dark:text-white">
                 বিভাগসমূহ
               </h3>
@@ -145,7 +146,7 @@ export default function Footer() {
             </div>
 
             {/* Column 3: Khulna Districts */}
-            <div className="lg:col-span-2">
+            <div className="self-start bg-[#F7F9F7] px-3 py-2 shadow-[0_0_18px_8px_#F7F9F7] dark:bg-[#141820] dark:shadow-[0_0_18px_8px_#141820] lg:col-span-2">
               <h3 className="mb-3 border-b-2 border-brand-red pb-1.5 text-[17px] font-bold text-[#141715] dark:text-white">
                 খুলনাঞ্চল
               </h3>
@@ -164,7 +165,7 @@ export default function Footer() {
             </div>
 
             {/* Column 4: Social & Policies */}
-            <div className="lg:col-span-3">
+            <div className="self-start bg-[#F7F9F7] px-3 py-2 shadow-[0_0_18px_8px_#F7F9F7] dark:bg-[#141820] dark:shadow-[0_0_18px_8px_#141820] lg:col-span-3">
               <h3 className="mb-3 border-b-2 border-brand-green pb-1.5 text-[17px] font-bold text-[#141715] dark:text-white">
                 সংযুক্ত থাকুন
               </h3>
