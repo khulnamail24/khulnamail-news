@@ -75,20 +75,20 @@ export default function Footer() {
         aria-hidden="true"
       />
 
-      {/* Main Footer Content with Halftone Dotted World Map */}
+      {/* Main Footer Content with Full-Area Dot Pattern */}
       <div className="relative overflow-hidden border-t border-slate-200 bg-[#F7F9F7] dark:border-slate-800 dark:bg-[#141820]">
         <div
           className="pointer-events-none absolute inset-0 overflow-hidden"
           aria-hidden="true"
         >
-          <div className="absolute inset-0 bg-[url('/images/header-dot-map.svg')] bg-cover bg-center bg-no-repeat opacity-[0.42] dark:opacity-[0.22]" />
+          <div className="absolute inset-0 bg-[radial-gradient(#149184_1.35px,transparent_1.35px)] [background-size:9px_9px] opacity-[0.38] dark:bg-[radial-gradient(#2dd4bf_1.35px,transparent_1.35px)] dark:opacity-[0.22]" />
         </div>
 
         <div className="relative z-10 mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
           <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-2 lg:grid-cols-12">
             {/* Column 1: Brand & Office Info */}
             <div className="lg:col-span-4">
-              <div className="max-w-sm bg-[#F7F9F7] px-3 py-2 shadow-[0_0_18px_8px_#F7F9F7] dark:bg-[#141820] dark:shadow-[0_0_18px_8px_#141820]">
+              <div className="max-w-sm bg-[#F7F9F7] px-3.5 py-2.5 shadow-[0_0_20px_10px_#F7F9F7] dark:bg-[#141820] dark:shadow-[0_0_20px_10px_#141820]">
                 <Link href="/" aria-label="খুলনা মেইল হোম" className="inline-block">
                   <Image
                     src="/logo.png"
@@ -127,7 +127,7 @@ export default function Footer() {
             </div>
 
             {/* Column 2: Categories */}
-            <div className="self-start bg-[#F7F9F7] px-3 py-2 shadow-[0_0_18px_8px_#F7F9F7] dark:bg-[#141820] dark:shadow-[0_0_18px_8px_#141820] lg:col-span-3">
+            <div className="self-start bg-[#F7F9F7] px-3.5 py-2.5 shadow-[0_0_20px_10px_#F7F9F7] dark:bg-[#141820] dark:shadow-[0_0_20px_10px_#141820] lg:col-span-3">
               <h3 className="mb-3 border-b-2 border-brand-green pb-1.5 text-[17px] font-bold text-[#141715] dark:text-white">
                 বিভাগসমূহ
               </h3>
@@ -146,7 +146,7 @@ export default function Footer() {
             </div>
 
             {/* Column 3: Khulna Districts */}
-            <div className="self-start bg-[#F7F9F7] px-3 py-2 shadow-[0_0_18px_8px_#F7F9F7] dark:bg-[#141820] dark:shadow-[0_0_18px_8px_#141820] lg:col-span-2">
+            <div className="self-start bg-[#F7F9F7] px-3.5 py-2.5 shadow-[0_0_20px_10px_#F7F9F7] dark:bg-[#141820] dark:shadow-[0_0_20px_10px_#141820] lg:col-span-2">
               <h3 className="mb-3 border-b-2 border-brand-red pb-1.5 text-[17px] font-bold text-[#141715] dark:text-white">
                 খুলনাঞ্চল
               </h3>
@@ -165,7 +165,7 @@ export default function Footer() {
             </div>
 
             {/* Column 4: Social & Policies */}
-            <div className="self-start bg-[#F7F9F7] px-3 py-2 shadow-[0_0_18px_8px_#F7F9F7] dark:bg-[#141820] dark:shadow-[0_0_18px_8px_#141820] lg:col-span-3">
+            <div className="self-start bg-[#F7F9F7] px-3.5 py-2.5 shadow-[0_0_20px_10px_#F7F9F7] dark:bg-[#141820] dark:shadow-[0_0_20px_10px_#141820] lg:col-span-3">
               <h3 className="mb-3 border-b-2 border-brand-green pb-1.5 text-[17px] font-bold text-[#141715] dark:text-white">
                 সংযুক্ত থাকুন
               </h3>
