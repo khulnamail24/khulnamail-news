@@ -1,4 +1,6 @@
 import AdBannerSlot from "@/components/AdBannerSlot";
+import ArchiveWidget from "@/components/ArchiveWidget";
+import PrayerTimesWidget from "@/components/PrayerTimesWidget";
 import type { LiveAdsBySlot } from "@/lib/liveAds";
 
 export default function SidebarWidgetArea({
@@ -13,23 +15,28 @@ export default function SidebarWidgetArea({
         ads={liveAds["home-sidebar-1"]}
         label="বিজ্ঞাপন"
         hint="৩০০ × ২৫০ ব্যানার স্পেস"
-        className="min-h-[250px]"
+        className="min-h-[220px]"
       />
 
-      {/* Ad Slot 2 */}
+      {/* Prayer Times Widget */}
+      <PrayerTimesWidget />
+
+      {/* Archive Calendar Widget */}
+      <ArchiveWidget />
+
+      {/* Optional live ad slots (only shown when active ads exist) */}
       <AdBannerSlot
         ads={liveAds["home-sidebar-2"]}
         label="বিজ্ঞাপন / উইজেট"
         hint="৩০০ × ২৫০ ব্যানার বা উইজেট স্পেস"
-        className="min-h-[250px]"
+        hideWhenEmpty
       />
 
-      {/* Flexible Widget Slot */}
       <AdBannerSlot
         ads={liveAds["home-sidebar-3"]}
         label="উইজেট স্পেস"
         hint="পোল, ফেসবুক পেজ বা কাস্টম উইজেট"
-        className="min-h-[150px] flex-1"
+        hideWhenEmpty
       />
     </div>
   );

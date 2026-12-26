@@ -98,8 +98,6 @@ export default function Navbar() {
   const [isDark, setIsDark] = useState<boolean>(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState<boolean>(false);
-  const [isCalendarOpen, setIsCalendarOpen] = useState<boolean>(false);
-  const [selectedArchiveDate, setSelectedArchiveDate] = useState<string>("");
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [expandedDrawerItem, setExpandedDrawerItem] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -109,8 +107,6 @@ export default function Navbar() {
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [isListening, setIsListening] = useState<boolean>(false);
 
-  const calendarRef = useRef<HTMLDivElement | null>(null);
-  const mobileCalendarRef = useRef<HTMLDivElement | null>(null);
   const navBarRef = useRef<HTMLElement | null>(null);
   const navScrollRef = useRef<HTMLDivElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
@@ -120,7 +116,6 @@ export default function Navbar() {
     const timer = window.setTimeout(() => {
       const now = new Date();
       setBengaliDate(formatBengaliDate(now));
-      setSelectedArchiveDate(now.toISOString().split("T")[0]);
 
       try {
         const storedTheme = window.localStorage.getItem("khulnamail-theme");
@@ -233,20 +228,12 @@ export default function Navbar() {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setIsDrawerOpen(false);
-        setIsCalendarOpen(false);
         setOpenDropdown(null);
       }
     }
 
     function handleClickOutside(event: MouseEvent) {
       const target = event.target as Node;
-      if (
-        calendarRef.current &&
-        !calendarRef.current.contains(target) &&
-        (!mobileCalendarRef.current || !mobileCalendarRef.current.contains(target))
-      ) {
-        setIsCalendarOpen(false);
-      }
       if (navBarRef.current && !navBarRef.current.contains(target)) {
         setOpenDropdown(null);
       }
@@ -344,14 +331,6 @@ export default function Navbar() {
     recognition.start();
   }
 
-  function handleArchiveDateChange(value: string) {
-    setSelectedArchiveDate(value);
-    if (value) {
-      setStatusNotice(`${toBengaliDigits(value)} তারিখের আর্কাইভ শীঘ্রই যুক্ত হবে।`);
-      setIsCalendarOpen(false);
-    }
-  }
-
   return (
     <>
       {/* Top White Masthead with Halftone Dotted World Map */}
@@ -440,68 +419,38 @@ export default function Navbar() {
               </Link>
             </div>
 
-            {/* Right: Social Circular Icons + Theme Toggle + Calendar */}
-            <div className="flex flex-col items-center gap-2 justify-self-end">
-              <div className="flex items-center gap-3">
-                {SOCIAL_LINKS.map((item) => (
-                  <a
-                    key={item.id}
-                    href={item.href}
-                    aria-label={item.label}
-                    title={item.label}
-                    className="flex h-11 w-11 items-center justify-center rounded-full bg-[#EAECEF] transition hover:scale-105 hover:bg-slate-300/80 dark:bg-[#252c38] dark:hover:bg-slate-700"
-                  >
-                    <SocialIcon id={item.id} />
-                  </a>
-                ))}
-
-                <button
-                  type="button"
-                  onClick={toggleDarkMode}
-                  aria-label={isDark ? "লাইট মোড চালু করুন" : "ডার্ক মোড চালু করুন"}
-                  title={isDark ? "লাইট মোড" : "ডার্ক মোড"}
-                  className="flex h-11 w-11 items-center justify-center rounded-full bg-[#EAECEF] text-slate-800 transition hover:scale-105 hover:bg-slate-300/80 dark:bg-[#252c38] dark:text-amber-300 dark:hover:bg-slate-700"
+            {/* Right: Social Circular Icons + Theme Toggle */}
+            <div className="flex items-center gap-3 justify-self-end">
+              {SOCIAL_LINKS.map((item) => (
+                <a
+                  key={item.id}
+                  href={item.href}
+                  aria-label={item.label}
+                  title={item.label}
+                  className="flex h-11 w-11 items-center justify-center rounded-full bg-[#EAECEF] transition hover:scale-105 hover:bg-slate-300/80 dark:bg-[#252c38] dark:hover:bg-slate-700"
                 >
-                  {isDark ? (
-                    <svg viewBox="0 0 24 24" className="h-[21px] w-[21px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <circle cx="12" cy="12" r="4" />
-                      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-                    </svg>
-                  ) : (
-                    <svg viewBox="0 0 24 24" className="h-[21px] w-[21px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
-                    </svg>
-                  )}
-                </button>
-              </div>
+                  <SocialIcon id={item.id} />
+                </a>
+              ))}
 
-              <div className="relative" ref={calendarRef}>
-                <button
-                  type="button"
-                  onClick={() => setIsCalendarOpen((prev) => !prev)}
-                  className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-[#D9232D] transition hover:opacity-80"
-                >
-                  <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <rect x="3" y="4" width="18" height="17" rx="2" />
-                    <path d="M16 2v4M8 2v4M3 10h18M8 14h2M14 14h2M8 18h2" />
+              <button
+                type="button"
+                onClick={toggleDarkMode}
+                aria-label={isDark ? "লাইট মোড চালু করুন" : "ডার্ক মোড চালু করুন"}
+                title={isDark ? "লাইট মোড" : "ডার্ক মোড"}
+                className="flex h-11 w-11 items-center justify-center rounded-full bg-[#EAECEF] text-slate-800 transition hover:scale-105 hover:bg-slate-300/80 dark:bg-[#252c38] dark:text-amber-300 dark:hover:bg-slate-700"
+              >
+                {isDark ? (
+                  <svg viewBox="0 0 24 24" className="h-[21px] w-[21px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
                   </svg>
-                  <span>ক্যালেন্ডার</span>
-                </button>
-
-                {isCalendarOpen && (
-                  <div className="absolute right-0 top-full z-50 mt-2 w-64 rounded-lg border border-slate-200 bg-white p-3.5 shadow-xl dark:border-slate-700 dark:bg-[#1e2430]">
-                    <p className="mb-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                      আর্কাইভ তারিখ নির্বাচন করুন
-                    </p>
-                    <input
-                      type="date"
-                      value={selectedArchiveDate}
-                      onChange={(event) => handleArchiveDateChange(event.target.value)}
-                      className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 focus:border-[#E60000] focus:outline-none dark:border-slate-600 dark:bg-[#161a22] dark:text-slate-100"
-                    />
-                  </div>
+                ) : (
+                  <svg viewBox="0 0 24 24" className="h-[21px] w-[21px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
+                  </svg>
                 )}
-              </div>
+              </button>
             </div>
           </div>
 
@@ -595,37 +544,10 @@ export default function Navbar() {
               </form>
             )}
 
-            <div className="flex items-center justify-between border-t border-slate-100 pt-2 text-[14px] dark:border-slate-800">
+            <div className="flex items-center justify-center border-t border-slate-100 pt-2 text-[14px] dark:border-slate-800">
               <span className="truncate font-medium text-slate-600 dark:text-slate-400">
                 {bengaliDate || "\u00A0"}
               </span>
-              <div className="relative shrink-0" ref={mobileCalendarRef}>
-                <button
-                  type="button"
-                  onClick={() => setIsCalendarOpen((prev) => !prev)}
-                  className="inline-flex items-center gap-1.5 font-semibold text-[#D9232D]"
-                >
-                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <rect x="3" y="4" width="18" height="17" rx="2" />
-                    <path d="M16 2v4M8 2v4M3 10h18M8 14h2M14 14h2M8 18h2" />
-                  </svg>
-                  <span>ক্যালেন্ডার</span>
-                </button>
-
-                {isCalendarOpen && (
-                  <div className="absolute right-0 top-full z-50 mt-2 w-60 rounded-lg border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-[#1e2430]">
-                    <p className="mb-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                      আর্কাইভ তারিখ নির্বাচন করুন
-                    </p>
-                    <input
-                      type="date"
-                      value={selectedArchiveDate}
-                      onChange={(event) => handleArchiveDateChange(event.target.value)}
-                      className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 dark:border-slate-600 dark:bg-[#161a22] dark:text-slate-100"
-                    />
-                  </div>
-                )}
-              </div>
             </div>
           </div>
         </div>
