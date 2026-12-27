@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAdminLang } from "@/components/admin/AdminLangContext";
+import { isTopNewsCategory } from "@/lib/adminConstants";
 import type { NavPlacement } from "@/models/CategoryNav";
 
 export interface ManagedCategoryNav {
@@ -674,6 +675,11 @@ export default function CategoriesNavPanel({
                         <span className="text-[15px] font-bold text-[#1d2327]">
                           {item.name}
                         </span>
+                        {isTopNewsCategory(item.name) && (
+                          <span className="bg-brand-red px-2 py-0.5 text-[11px] font-bold text-white">
+                            ★ Top 10
+                          </span>
+                        )}
                         <span
                           className={`px-2 py-0.5 text-[11px] font-bold ${meta.badgeClass}`}
                         >

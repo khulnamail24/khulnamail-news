@@ -3,7 +3,11 @@
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import { useAdminLang } from "@/components/admin/AdminLangContext";
-import { ADMIN_CATEGORIES, type AdminCategoryOption } from "@/lib/adminConstants";
+import {
+  ADMIN_CATEGORIES,
+  isTopNewsCategory,
+  type AdminCategoryOption,
+} from "@/lib/adminConstants";
 
 export interface ReorderArticleItem {
   slug: string;
@@ -61,6 +65,7 @@ function computeInitialHomepageSlugs(articles: ReorderArticleItem[]): string[] {
   const pinned = published
     .filter(
       (a) =>
+        isTopNewsCategory(a.category) ||
         typeof a.homeOrder === "number" ||
         a.section === "lead" ||
         a.section === "featured"
@@ -92,9 +97,33 @@ function computeInitialCategorySlugs(
   articles: ReorderArticleItem[],
   category: string
 ): string[] {
+  const isTop = isTopNewsCategory(category);
   return articles
-    .filter((a) => a.isPublished && a.category === category)
+    .filter((a) =>
+      isTop
+        ? a.isPublished &&
+          (isTopNewsCategory(a.category) ||
+            a.section === "lead" ||
+            a.section === "featured" ||
+            typeof a.homeOrder === "number")
+        : a.isPublished && a.category === category
+    )
     .sort((a, b) => {
+      if (isTop) {
+        const aRank =
+          typeof a.homeOrder === "number"
+            ? a.homeOrder
+            : a.section === "lead"
+              ? 1
+              : 999;
+        const bRank =
+          typeof b.homeOrder === "number"
+            ? b.homeOrder
+            : b.section === "lead"
+              ? 1
+              : 999;
+        return aRank - bRank;
+      }
       const aHas = typeof a.categoryOrder === "number";
       const bHas = typeof b.categoryOrder === "number";
       if (aHas && bHas) return (a.categoryOrder as number) - (b.categoryOrder as number);

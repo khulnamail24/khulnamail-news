@@ -3,7 +3,16 @@ export interface AdminCategoryOption {
   href: string;
 }
 
+export const TOP_NEWS_CATEGORY = "Top News";
+
+export function isTopNewsCategory(value?: string | null): boolean {
+  if (!value) return false;
+  const normalized = value.trim().toLowerCase();
+  return normalized === "top news" || normalized === "টপ নিউজ";
+}
+
 export const ADMIN_CATEGORIES: AdminCategoryOption[] = [
+  { label: "Top News", href: "/#top" },
   { label: "বাংলাদেশ", href: "/#bangladesh" },
   { label: "খুলনাঞ্চল", href: "/#khulna" },
   { label: "আন্তর্জাতিক", href: "/#international" },

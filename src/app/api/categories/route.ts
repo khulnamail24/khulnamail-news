@@ -37,6 +37,44 @@ function isValidPlacement(val: string): val is NavPlacement {
 
 let seedInFlight: Promise<void> | null = null;
 let hasCheckedDuplicates = false;
+let hasEnsuredTopNews = false;
+
+async function ensureTopNewsCategoryExists() {
+  if (hasEnsuredTopNews) return;
+
+  const existing = await CategoryNav.findOne({
+    $or: [
+      { slug: "top-news" },
+      { name: { $regex: /^(top news|টপ নিউজ)$/i } },
+    ],
+  })
+    .select("_id")
+    .lean();
+
+  if (!existing) {
+    try {
+      await CategoryNav.updateOne(
+        { slug: "top-news" },
+        {
+          $setOnInsert: {
+            name: "Top News",
+            slug: "top-news",
+            href: "/#top",
+            navPlacement: "none",
+            showInEditor: true,
+            order: 0,
+            isActive: true,
+          },
+        },
+        { upsert: true }
+      );
+    } catch {
+      // Ignore concurrent upsert duplicate key races
+    }
+  }
+
+  hasEnsuredTopNews = true;
+}
 
 async function removeDuplicateSlugDocs() {
   if (hasCheckedDuplicates) return;
@@ -99,6 +137,7 @@ async function ensureDefaultCategoriesSeeded() {
         }
       }
       await removeDuplicateSlugDocs();
+      await ensureTopNewsCategoryExists();
     })().finally(() => {
       seedInFlight = null;
     });

@@ -31,7 +31,9 @@ import {
   type AdminCategoryOption,
   ADMIN_KHULNA_DISTRICTS,
   ADMIN_SECTIONS,
+  isTopNewsCategory,
   QUICK_TAGS,
+  TOP_NEWS_CATEGORY,
   formatBytes,
   slugifyHeadline,
 } from "@/lib/adminConstants";
@@ -185,6 +187,10 @@ function addSavedReporterHistory(value: string): string[] {
   return next;
 }
 
+const DEFAULT_REGULAR_CATEGORY =
+  ADMIN_CATEGORIES.find((c) => !isTopNewsCategory(c.label)) ??
+  ADMIN_CATEGORIES[0];
+
 const EMPTY_FORM: EditorFormState = {
   originalSlug: null,
   secondaryTitle: "",
@@ -195,8 +201,8 @@ const EMPTY_FORM: EditorFormState = {
   contentHtml: "",
   quote: "",
   reporter: "",
-  category: ADMIN_CATEGORIES[0].label,
-  categoryHref: ADMIN_CATEGORIES[0].href,
+  category: DEFAULT_REGULAR_CATEGORY.label,
+  categoryHref: DEFAULT_REGULAR_CATEGORY.href,
   district: ADMIN_KHULNA_DISTRICTS[0],
   section: "general",
   image: "",
@@ -777,6 +783,11 @@ export default function AdminDashboard() {
       return;
     }
 
+    const effectiveSection =
+      isTopNewsCategory(form.category) && form.section !== "lead"
+        ? "featured"
+        : form.section;
+
     const payload = {
       secondaryTitle: form.secondaryTitle.trim() || null,
       title: form.title.trim(),
@@ -786,10 +797,10 @@ export default function AdminDashboard() {
       category: form.category,
       categoryHref: form.categoryHref,
       district: form.category === "খুলনাঞ্চল" ? form.district : null,
-      section: form.section,
+      section: effectiveSection,
       ...(form.originalSlug &&
-      form.section !== "lead" &&
-      form.section !== "featured"
+      effectiveSection !== "lead" &&
+      effectiveSection !== "featured"
         ? { homeOrder: null }
         : {}),
       image: form.image.trim(),
@@ -1544,14 +1555,16 @@ export default function AdminDashboard() {
                     className="border border-[#8c8f94] bg-white px-2.5 py-1.5 text-[14px] text-[#1d2327] outline-none focus:border-brand-green"
                   >
                     <option value="">{t("All Categories", "সব বিভাগ")}</option>
-                    <option value="টপ নিউজ">
+                    <option value={TOP_NEWS_CATEGORY}>
                       {t("★ Top News (Top 10)", "★ টপ নিউজ (শীর্ষ ১০)")}
                     </option>
-                    {editorCategories.map((cat, idx) => (
-                      <option key={`${cat.label}-${idx}`} value={cat.label}>
-                        {cat.label}
-                      </option>
-                    ))}
+                    {editorCategories
+                      .filter((cat) => !isTopNewsCategory(cat.label))
+                      .map((cat, idx) => (
+                        <option key={`${cat.label}-${idx}`} value={cat.label}>
+                          {cat.label}
+                        </option>
+                      ))}
                   </select>
 
                   <input
@@ -2061,14 +2074,32 @@ export default function AdminDashboard() {
                             form.section === "featured"
                           }
                           onChange={(e) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              section: e.target.checked
-                                ? prev.section === "lead"
-                                  ? "lead"
-                                  : "featured"
-                                : "general",
-                            }))
+                            setForm((prev) => {
+                              const checked = e.target.checked;
+                              if (checked) {
+                                return {
+                                  ...prev,
+                                  section:
+                                    prev.section === "lead"
+                                      ? "lead"
+                                      : "featured",
+                                };
+                              }
+                              const fallbackCat =
+                                editorCategories.find(
+                                  (c) => !isTopNewsCategory(c.label)
+                                ) ?? DEFAULT_REGULAR_CATEGORY;
+                              return {
+                                ...prev,
+                                section: "general",
+                                ...(isTopNewsCategory(prev.category)
+                                  ? {
+                                      category: fallbackCat.label,
+                                      categoryHref: fallbackCat.href,
+                                    }
+                                  : {}),
+                              };
+                            })
                           }
                           className="mt-1 accent-brand-red"
                         />
@@ -2122,35 +2153,60 @@ export default function AdminDashboard() {
                     </div>
 
                     <div className="max-h-[240px] space-y-1.5 overflow-y-auto px-4 py-3 text-[14px]">
-                      {editorCategories.map((cat, idx) => (
-                        <label
-                          key={`${cat.label}-${idx}`}
-                          className="flex cursor-pointer items-center gap-2 py-0.5 hover:text-brand-green"
-                        >
-                          <input
-                            type="radio"
-                            name="article-category"
-                            checked={form.category === cat.label}
-                            onChange={() =>
-                              setForm((prev) => ({
-                                ...prev,
-                                category: cat.label,
-                                categoryHref: cat.href,
-                              }))
-                            }
-                            className="accent-brand-green"
-                          />
-                          <span
-                            className={
-                              form.category === cat.label
-                                ? "font-bold text-brand-green"
-                                : ""
-                            }
+                      {editorCategories.map((cat, idx) => {
+                        const isTopCat = isTopNewsCategory(cat.label);
+                        const isChecked = form.category === cat.label;
+                        return (
+                          <label
+                            key={`${cat.label}-${idx}`}
+                            className={`flex cursor-pointer items-center gap-2 py-0.5 hover:text-brand-green ${
+                              isTopCat ? "font-semibold" : ""
+                            }`}
                           >
-                            {cat.label}
-                          </span>
-                        </label>
-                      ))}
+                            <input
+                              type="radio"
+                              name="article-category"
+                              checked={isChecked}
+                              onChange={() =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  category: cat.label,
+                                  categoryHref: cat.href,
+                                  ...(isTopCat
+                                    ? {
+                                        section:
+                                          prev.section === "lead"
+                                            ? "lead"
+                                            : "featured",
+                                      }
+                                    : {}),
+                                }))
+                              }
+                              className={
+                                isTopCat
+                                  ? "accent-brand-red"
+                                  : "accent-brand-green"
+                              }
+                            />
+                            <span
+                              className={
+                                isChecked
+                                  ? isTopCat
+                                    ? "font-bold text-brand-red"
+                                    : "font-bold text-brand-green"
+                                  : ""
+                              }
+                            >
+                              {cat.label}
+                            </span>
+                            {isTopCat && (
+                              <span className="ml-auto bg-brand-red px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                                ★ Top 10
+                              </span>
+                            )}
+                          </label>
+                        );
+                      })}
                     </div>
 
                     {form.category === "খুলনাঞ্চল" && (

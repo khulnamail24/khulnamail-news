@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/adminAuth";
+import { isTopNewsCategory } from "@/lib/adminConstants";
 import { deleteImageFromImageKit } from "@/lib/imagekit";
 import { connectToDatabase } from "@/lib/mongodb";
 import {
@@ -223,10 +224,19 @@ export async function PATCH(
       }
     }
 
-    const nextSection =
+    const nextCategory =
+      typeof $set.category === "string" ? $set.category : existing.category;
+    let nextSection =
       typeof $set.section === "string" ? $set.section : existing.section;
-    const sectionChanged =
-      typeof $set.section === "string" && $set.section !== existing.section;
+    if (
+      isTopNewsCategory(nextCategory) &&
+      nextSection !== "lead" &&
+      nextSection !== "featured"
+    ) {
+      nextSection = "featured";
+      $set.section = "featured";
+    }
+    const sectionChanged = nextSection !== existing.section;
     const willBePublished =
       typeof $set.isPublished === "boolean"
         ? $set.isPublished
@@ -263,6 +273,7 @@ export async function PATCH(
       sectionChanged &&
       nextSection !== "lead" &&
       nextSection !== "featured" &&
+      !isTopNewsCategory(nextCategory) &&
       typeof $set.homeOrder !== "number"
     ) {
       $unset.homeOrder = 1;

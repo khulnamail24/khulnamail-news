@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/adminAuth";
+import { isTopNewsCategory } from "@/lib/adminConstants";
 import { connectToDatabase } from "@/lib/mongodb";
 import {
   extractParagraphsFromHtml,
@@ -82,10 +83,10 @@ export async function GET(request: Request) {
       filter.isPublished = true;
     }
 
-    if (category === "টপ নিউজ") {
+    if (isTopNewsCategory(category)) {
       const topFilter = {
         $or: [
-          { category: "টপ নিউজ" },
+          { category: { $in: ["Top News", "টপ নিউজ"] } },
           { section: { $in: ["lead", "featured"] } },
           { homeOrder: { $exists: true, $ne: null } },
         ],
@@ -246,10 +247,14 @@ export async function POST(request: Request) {
           .filter(Boolean)
       : [category];
 
-    const nextSection =
+    const isTopCat = isTopNewsCategory(category);
+    let nextSection =
       typeof body.section === "string" && body.section.trim()
         ? body.section.trim()
         : "general";
+    if (isTopCat && nextSection !== "lead" && nextSection !== "featured") {
+      nextSection = "featured";
+    }
     const willBePublished =
       typeof body.isPublished === "boolean" ? body.isPublished : true;
 
@@ -265,11 +270,23 @@ export async function POST(request: Request) {
       );
       homeOrder = 1;
     } else if (nextSection === "featured" && willBePublished) {
-      await Article.updateMany(
-        { homeOrder: { $gte: 2 } },
-        { $inc: { homeOrder: 1 } }
-      );
-      homeOrder = 2;
+      const hasLead = await Article.exists({
+        isPublished: true,
+        $or: [{ section: "lead" }, { homeOrder: 1 }],
+      });
+      if (!hasLead) {
+        await Article.updateMany(
+          { homeOrder: { $gte: 1 } },
+          { $inc: { homeOrder: 1 } }
+        );
+        homeOrder = 1;
+      } else {
+        await Article.updateMany(
+          { homeOrder: { $gte: 2 } },
+          { $inc: { homeOrder: 1 } }
+        );
+        homeOrder = 2;
+      }
     }
 
     const article = await Article.create({

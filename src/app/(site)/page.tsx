@@ -24,6 +24,7 @@ import {
   SOCIAL_MEDIA_NEWS,
   type CategoryNewsItem,
 } from "@/data/extraCategoriesNews";
+import { isTopNewsCategory } from "@/lib/adminConstants";
 import { getLiveActiveAds, type LiveAdsBySlot } from "@/lib/liveAds";
 import {
   dedupeByHref,
@@ -81,7 +82,7 @@ function HomeSections({
   const pinnedHome = liveArticles
     .filter(
       (item) =>
-        item.category === "টপ নিউজ" ||
+        isTopNewsCategory(item.category) ||
         typeof item.homeOrder === "number" ||
         item.section === "lead" ||
         item.section === "featured"
@@ -102,9 +103,10 @@ function HomeSections({
       return aRank - bRank;
     });
 
-  const leadOverride = pinnedHome.find(
-    (item) => item.section === "lead" || item.homeOrder === 1
-  );
+  const leadOverride =
+    pinnedHome.find(
+      (item) => item.section === "lead" || item.homeOrder === 1
+    ) ?? pinnedHome[0];
   const liveFeatured = pinnedHome
     .filter((item) => item.slug !== leadOverride?.slug)
     .slice(0, 9);

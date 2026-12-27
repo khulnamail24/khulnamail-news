@@ -11,6 +11,9 @@ export interface DefaultCategoryItem {
 }
 
 export const DEFAULT_CATEGORIES_NAV: DefaultCategoryItem[] = [
+  // Homepage Top 10 Category (Editor & Categories manager only, not in public navbar)
+  { name: "Top News", slug: "top-news", href: "/#top", navPlacement: "none", showInEditor: true, order: 0, isActive: true },
+
   // Main Navbar (11 items)
   { name: "বাংলাদেশ", slug: "bangladesh", href: "/#bangladesh", navPlacement: "main", showInEditor: true, order: 1, isActive: true },
   { name: "খুলনাঞ্চল", slug: "khulna", href: "/#khulna", navPlacement: "main", showInEditor: true, order: 2, isActive: true },

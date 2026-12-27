@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import AdBannerSlot from "@/components/AdBannerSlot";
 import SectionHeader from "@/components/SectionHeader";
 import SidebarNewsTabs from "@/components/SidebarNewsTabs";
+import { isTopNewsCategory, TOP_NEWS_CATEGORY } from "@/lib/adminConstants";
 import { getLiveActiveAds } from "@/lib/liveAds";
 import { connectToDatabase } from "@/lib/mongodb";
 import { Article } from "@/models/Article";
@@ -62,13 +63,33 @@ async function CategoryContent({
 
     if (catDoc) {
       categoryName = catDoc.name;
+    } else if (decoded === "top-news") {
+      categoryName = TOP_NEWS_CATEGORY;
     }
 
-    const docs = await Article.find({
-      category: categoryName,
-      isPublished: true,
-    })
-      .sort({ categoryOrder: 1, createdAt: -1 })
+    const isTop =
+      decoded === "top-news" || isTopNewsCategory(categoryName);
+
+    const articleQuery = isTop
+      ? {
+          isPublished: true,
+          $or: [
+            { category: { $in: ["Top News", "টপ নিউজ"] } },
+            { section: { $in: ["lead", "featured"] } },
+            { homeOrder: { $exists: true, $ne: null } },
+          ],
+        }
+      : {
+          category: categoryName,
+          isPublished: true,
+        };
+
+    const docs = await Article.find(articleQuery)
+      .sort(
+        isTop
+          ? { homeOrder: 1, createdAt: -1 }
+          : { categoryOrder: 1, createdAt: -1 }
+      )
       .limit(48)
       .lean();
 
