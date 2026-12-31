@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import ArchiveWidget from "@/components/ArchiveWidget";
 import PrayerTimesWidget from "@/components/PrayerTimesWidget";
 import SectionHeader from "@/components/SectionHeader";
+import { normalizeCategories } from "@/lib/adminConstants";
 import { getLivePublishedArticles, type LiveArticleSummary } from "@/lib/liveArticles";
 import { connectToDatabase } from "@/lib/mongodb";
 import {
@@ -57,6 +58,7 @@ async function getArchivedArticlesByDate(
           ? doc.paragraphs[0]
           : doc.title,
       category: doc.category,
+      categories: normalizeCategories(doc.categories, doc.category),
       categoryHref: doc.categoryHref || "/#top",
       district: doc.district || undefined,
       section: doc.section || "general",

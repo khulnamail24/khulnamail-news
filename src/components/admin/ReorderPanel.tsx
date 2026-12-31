@@ -5,7 +5,8 @@ import { useMemo, useState } from "react";
 import { useAdminLang } from "@/components/admin/AdminLangContext";
 import {
   ADMIN_CATEGORIES,
-  isTopNewsCategory,
+  articleHasCategory,
+  articleHasTopNews,
   type AdminCategoryOption,
 } from "@/lib/adminConstants";
 
@@ -13,6 +14,7 @@ export interface ReorderArticleItem {
   slug: string;
   title: string;
   category: string;
+  categories?: string[];
   district?: string;
   section: string;
   image: string;
@@ -65,7 +67,7 @@ function computeInitialHomepageSlugs(articles: ReorderArticleItem[]): string[] {
   const pinned = published
     .filter(
       (a) =>
-        isTopNewsCategory(a.category) ||
+        articleHasTopNews(a) ||
         typeof a.homeOrder === "number" ||
         a.section === "lead" ||
         a.section === "featured"
@@ -97,16 +99,16 @@ function computeInitialCategorySlugs(
   articles: ReorderArticleItem[],
   category: string
 ): string[] {
-  const isTop = isTopNewsCategory(category);
+  const isTop = articleHasTopNews({ category });
   return articles
     .filter((a) =>
       isTop
         ? a.isPublished &&
-          (isTopNewsCategory(a.category) ||
+          (articleHasTopNews(a) ||
             a.section === "lead" ||
             a.section === "featured" ||
             typeof a.homeOrder === "number")
-        : a.isPublished && a.category === category
+        : a.isPublished && articleHasCategory(a, category)
     )
     .sort((a, b) => {
       if (isTop) {

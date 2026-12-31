@@ -5,6 +5,7 @@ export interface IArticle {
   secondaryTitle?: string;
   title: string;
   category: string;
+  categories?: string[];
   categoryHref: string;
   district?: string;
   section: string;
@@ -48,6 +49,11 @@ const ArticleSchema = new Schema<IArticle>(
       type: String,
       required: true,
       trim: true,
+      index: true,
+    },
+    categories: {
+      type: [String],
+      default: [],
       index: true,
     },
     categoryHref: {
@@ -133,6 +139,12 @@ const ArticleSchema = new Schema<IArticle>(
 ArticleSchema.index({ isPublished: 1, createdAt: -1 });
 ArticleSchema.index({
   category: 1,
+  isPublished: 1,
+  categoryOrder: 1,
+  createdAt: -1,
+});
+ArticleSchema.index({
+  categories: 1,
   isPublished: 1,
   categoryOrder: 1,
   createdAt: -1,

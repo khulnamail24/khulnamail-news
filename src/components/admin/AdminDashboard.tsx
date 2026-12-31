@@ -22,6 +22,13 @@ import CategoriesNavPanel from "@/components/admin/CategoriesNavPanel";
 import ClassicRichEditor, {
   type InlineMediaAsset,
 } from "@/components/admin/ClassicRichEditor";
+import DraggableMetabox, {
+  ALL_EDITOR_BOX_IDS,
+  METABOX_DRAG_MIME,
+  readDraggedBoxId,
+  type EditorBoxId,
+  type EditorColumnId,
+} from "@/components/admin/DraggableMetabox";
 import HeadlinesManagerPanel from "@/components/admin/HeadlinesManagerPanel";
 import MultimediaPanel from "@/components/admin/MultimediaPanel";
 import ReorderPanel from "@/components/admin/ReorderPanel";
@@ -32,6 +39,7 @@ import {
   ADMIN_KHULNA_DISTRICTS,
   ADMIN_SECTIONS,
   isTopNewsCategory,
+  normalizeCategories,
   QUICK_TAGS,
   TOP_NEWS_CATEGORY,
   formatBytes,
@@ -65,6 +73,7 @@ interface AdminArticle {
   secondaryTitle?: string;
   title: string;
   category: string;
+  categories?: string[];
   categoryHref: string;
   district?: string;
   section: string;
@@ -124,6 +133,7 @@ interface EditorFormState {
   quote: string;
   reporter: string;
   category: string;
+  categories: string[];
   categoryHref: string;
   district: string;
   section: string;
@@ -137,6 +147,100 @@ interface EditorFormState {
 const LAST_REPORTER_KEY = "khulnamail-last-reporter";
 const SAVED_REPORTERS_KEY = "khulnamail-saved-reporters";
 const UNSAVED_DRAFT_KEY = "khulnamail-unsaved-draft";
+const EDITOR_LAYOUT_KEY = "khulnamail-editor-metabox-layout";
+
+interface EditorLayoutState {
+  left: EditorBoxId[];
+  right: EditorBoxId[];
+  collapsed: Partial<Record<EditorBoxId, boolean>>;
+}
+
+const DEFAULT_EDITOR_LAYOUT: EditorLayoutState = {
+  left: ["quote"],
+  right: ["publish", "author", "categories", "featuredImage", "tags"],
+  collapsed: {},
+};
+
+function sanitizeEditorLayout(raw: unknown): EditorLayoutState {
+  if (!raw || typeof raw !== "object") return DEFAULT_EDITOR_LAYOUT;
+  const obj = raw as {
+    left?: unknown;
+    right?: unknown;
+    collapsed?: unknown;
+  };
+  const validSet = new Set<EditorBoxId>(ALL_EDITOR_BOX_IDS);
+  const placed = new Set<EditorBoxId>();
+  const left: EditorBoxId[] = [];
+  const right: EditorBoxId[] = [];
+
+  if (Array.isArray(obj.left)) {
+    for (const item of obj.left) {
+      if (
+        typeof item === "string" &&
+        validSet.has(item as EditorBoxId) &&
+        !placed.has(item as EditorBoxId)
+      ) {
+        const id = item as EditorBoxId;
+        placed.add(id);
+        left.push(id);
+      }
+    }
+  }
+
+  if (Array.isArray(obj.right)) {
+    for (const item of obj.right) {
+      if (
+        typeof item === "string" &&
+        validSet.has(item as EditorBoxId) &&
+        !placed.has(item as EditorBoxId)
+      ) {
+        const id = item as EditorBoxId;
+        placed.add(id);
+        right.push(id);
+      }
+    }
+  }
+
+  // Ensure every metabox appears exactly once even if new boxes were added later
+  for (const id of ALL_EDITOR_BOX_IDS) {
+    if (placed.has(id)) continue;
+    if (DEFAULT_EDITOR_LAYOUT.left.includes(id)) {
+      left.push(id);
+    } else {
+      right.push(id);
+    }
+  }
+
+  const collapsed: Partial<Record<EditorBoxId, boolean>> = {};
+  if (obj.collapsed && typeof obj.collapsed === "object") {
+    const colMap = obj.collapsed as Record<string, unknown>;
+    for (const id of ALL_EDITOR_BOX_IDS) {
+      if (colMap[id] === true) collapsed[id] = true;
+    }
+  }
+
+  return { left, right, collapsed };
+}
+
+function readEditorLayout(): EditorLayoutState {
+  if (typeof window === "undefined") return DEFAULT_EDITOR_LAYOUT;
+  try {
+    const raw = window.localStorage.getItem(EDITOR_LAYOUT_KEY);
+    if (!raw) return DEFAULT_EDITOR_LAYOUT;
+    return sanitizeEditorLayout(JSON.parse(raw));
+  } catch {
+    return DEFAULT_EDITOR_LAYOUT;
+  }
+}
+
+function writeEditorLayout(layout: EditorLayoutState): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(EDITOR_LAYOUT_KEY, JSON.stringify(layout));
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function readLastReporter(): string {
   if (typeof window === "undefined") return "";
@@ -202,6 +306,7 @@ const EMPTY_FORM: EditorFormState = {
   quote: "",
   reporter: "",
   category: DEFAULT_REGULAR_CATEGORY.label,
+  categories: [DEFAULT_REGULAR_CATEGORY.label],
   categoryHref: DEFAULT_REGULAR_CATEGORY.href,
   district: ADMIN_KHULNA_DISTRICTS[0],
   section: "general",
@@ -277,6 +382,12 @@ export default function AdminDashboard() {
   const [mediaPickerMode, setMediaPickerMode] = useState<"featured" | "inline">(
     "featured"
   );
+  const [modalMediaSearch, setModalMediaSearch] = useState("");
+  const [modalMediaResults, setModalMediaResults] = useState<
+    MediaItem[] | null
+  >(null);
+  const [modalMediaSearching, setModalMediaSearching] = useState(false);
+  const [mediaPageSearch, setMediaPageSearch] = useState("");
   const [modalUploading, setModalUploading] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
 
@@ -296,7 +407,14 @@ export default function AdminDashboard() {
   const [loadingArticleBody, setLoadingArticleBody] = useState(false);
   const [imageUploading, setImageUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
-  const [authorBoxOpen, setAuthorBoxOpen] = useState(true);
+  const [editorLayout, setEditorLayout] = useState<EditorLayoutState>(
+    DEFAULT_EDITOR_LAYOUT
+  );
+  const [draggingBoxId, setDraggingBoxId] = useState<EditorBoxId | null>(null);
+  const [dropTarget, setDropTarget] = useState<{
+    column: EditorColumnId;
+    index: number;
+  } | null>(null);
 
   const inlineMediaCallbackRef = useRef<((asset: InlineMediaAsset) => void) | null>(
     null
@@ -316,10 +434,11 @@ export default function AdminDashboard() {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  // Restore user's last typed author title & saved history from localStorage
+  // Restore user's last typed author title, history & metabox layout from localStorage
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setSavedReporters(readSavedReporterHistory());
+      setEditorLayout(readEditorLayout());
       const last = readLastReporter();
       if (last) {
         setForm((prev) =>
@@ -416,29 +535,110 @@ export default function AdminDashboard() {
     }
   }, []);
 
-  const loadMedia = useCallback(async () => {
-    setMediaLoading(true);
-    try {
-      const res = await fetch("/api/media?limit=48", { cache: "no-store" });
-      if (res.status === 401) {
-        router.replace("/admin/login");
+  const loadMedia = useCallback(
+    async (query?: string) => {
+      setMediaLoading(true);
+      try {
+        const params = new URLSearchParams({ limit: "60" });
+        const trimmed = (query ?? "").trim();
+        if (trimmed) {
+          params.set("q", trimmed);
+        }
+        const res = await fetch(`/api/media?${params.toString()}`, {
+          cache: "no-store",
+        });
+        if (res.status === 401) {
+          router.replace("/admin/login");
+          return;
+        }
+        const data = (await res.json()) as {
+          files?: MediaItem[];
+          error?: string;
+        };
+        if (!res.ok) {
+          showNotice("error", data.error || "মিডিয়া লাইব্রেরি লোড করা যায়নি।");
+          return;
+        }
+        setMediaFiles(data.files ?? []);
+      } catch {
+        showNotice("error", "মিডিয়া লাইব্রেরি আনতে সমস্যা হয়েছে।");
+      } finally {
+        setMediaLoading(false);
+      }
+    },
+    [router, showNotice]
+  );
+
+  const searchModalMedia = useCallback(
+    async (query: string) => {
+      const trimmed = query.trim();
+      if (!trimmed) {
+        setModalMediaResults(null);
+        setModalMediaSearching(false);
         return;
       }
-      const data = (await res.json()) as {
-        files?: MediaItem[];
-        error?: string;
-      };
-      if (!res.ok) {
-        showNotice("error", data.error || "মিডিয়া লাইব্রেরি লোড করা যায়নি।");
-        return;
+      setModalMediaSearching(true);
+      try {
+        const params = new URLSearchParams({ limit: "60", q: trimmed });
+        const res = await fetch(`/api/media?${params.toString()}`, {
+          cache: "no-store",
+        });
+        if (res.status === 401) {
+          router.replace("/admin/login");
+          return;
+        }
+        const data = (await res.json()) as {
+          files?: MediaItem[];
+          error?: string;
+        };
+        if (!res.ok) {
+          showNotice("error", data.error || "ছবি খোঁজার সময় সমস্যা হয়েছে।");
+          return;
+        }
+        setModalMediaResults(data.files ?? []);
+      } catch {
+        showNotice("error", "ছবি খোঁজার সময় সংযোগ বিচ্ছিন্ন হয়েছে।");
+      } finally {
+        setModalMediaSearching(false);
       }
-      setMediaFiles(data.files ?? []);
-    } catch {
-      showNotice("error", "মিডিয়া লাইব্রেরি আনতে সমস্যা হয়েছে।");
-    } finally {
-      setMediaLoading(false);
+    },
+    [router, showNotice]
+  );
+
+  useEffect(() => {
+    if (!mediaPickerOpen) return;
+    const trimmed = modalMediaSearch.trim();
+    if (!trimmed) {
+      const clearTimer = window.setTimeout(() => {
+        setModalMediaResults(null);
+        setModalMediaSearching(false);
+      }, 0);
+      return () => window.clearTimeout(clearTimer);
     }
-  }, [router, showNotice]);
+    const timer = window.setTimeout(() => {
+      void searchModalMedia(trimmed);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [mediaPickerOpen, modalMediaSearch, searchModalMedia]);
+
+  const displayedModalMedia = useMemo(() => {
+    const trimmed = modalMediaSearch.trim();
+    if (!trimmed) return mediaFiles;
+    if (modalMediaResults !== null) return modalMediaResults;
+    const lower = trimmed.toLowerCase();
+    return mediaFiles.filter(
+      (file) =>
+        file.name.toLowerCase().includes(lower) ||
+        file.url.toLowerCase().includes(lower)
+    );
+  }, [mediaFiles, modalMediaResults, modalMediaSearch]);
+
+  function closeMediaPicker() {
+    setMediaPickerOpen(false);
+    setModalMediaSearch("");
+    setModalMediaResults(null);
+    setModalMediaSearching(false);
+  }
 
   // Enforce NextAuth session and load initial dashboard data once authenticated
   useEffect(() => {
@@ -531,6 +731,24 @@ export default function AdminDashboard() {
         : paragraphsToHtml(article.paragraphs ?? [])
       : "";
 
+    const rawCategories = normalizeCategories(
+      article.categories,
+      article.category
+    );
+    const shouldIncludeTop =
+      (article.section === "lead" || article.section === "featured") &&
+      !rawCategories.some((c) => isTopNewsCategory(c));
+    const initialCategories = shouldIncludeTop
+      ? [TOP_NEWS_CATEGORY, ...rawCategories]
+      : rawCategories.length > 0
+        ? rawCategories
+        : [matchedCat.label];
+    const primaryLabel =
+      initialCategories.find((c) => !isTopNewsCategory(c)) ??
+      initialCategories[0];
+    const primaryCat =
+      editorCategories.find((c) => c.label === primaryLabel) ?? matchedCat;
+
     setForm({
       originalSlug: article.slug,
       secondaryTitle: article.secondaryTitle ?? "",
@@ -541,8 +759,9 @@ export default function AdminDashboard() {
       contentHtml: initialHtml,
       quote: article.quote ?? "",
       reporter: article.reporter ?? "",
-      category: matchedCat.label,
-      categoryHref: article.categoryHref || matchedCat.href,
+      category: primaryCat.label,
+      categories: initialCategories,
+      categoryHref: article.categoryHref || primaryCat.href,
       district: article.district || ADMIN_KHULNA_DISTRICTS[0],
       section: article.section || "general",
       image: article.image || "",
@@ -675,10 +894,99 @@ export default function AdminDashboard() {
   }
 
   function handleDrop(event: DragEvent<HTMLDivElement>) {
+    if (event.dataTransfer.types.includes(METABOX_DRAG_MIME)) return;
     event.preventDefault();
     setDragActive(false);
     const file = event.dataTransfer.files?.[0];
-    void handleFeaturedUpload(file);
+    if (file) void handleFeaturedUpload(file);
+  }
+
+  function updateEditorLayout(
+    updater: (prev: EditorLayoutState) => EditorLayoutState
+  ) {
+    setEditorLayout((prev) => {
+      const next = updater(prev);
+      writeEditorLayout(next);
+      return next;
+    });
+  }
+
+  function moveBoxInColumn(
+    boxId: EditorBoxId,
+    column: EditorColumnId,
+    delta: -1 | 1
+  ) {
+    updateEditorLayout((prev) => {
+      const list = [...prev[column]];
+      const idx = list.indexOf(boxId);
+      const nextIdx = idx + delta;
+      if (idx === -1 || nextIdx < 0 || nextIdx >= list.length) return prev;
+      const [moved] = list.splice(idx, 1);
+      list.splice(nextIdx, 0, moved);
+      return { ...prev, [column]: list };
+    });
+  }
+
+  function swapBoxColumn(boxId: EditorBoxId, fromColumn: EditorColumnId) {
+    const toColumn: EditorColumnId = fromColumn === "left" ? "right" : "left";
+    updateEditorLayout((prev) => ({
+      ...prev,
+      [fromColumn]: prev[fromColumn].filter((id) => id !== boxId),
+      [toColumn]: [...prev[toColumn], boxId],
+    }));
+  }
+
+  function moveBoxToPosition(
+    sourceId: EditorBoxId,
+    targetColumn: EditorColumnId,
+    targetIndex: number
+  ) {
+    updateEditorLayout((prev) => {
+      const sourceColumn: EditorColumnId = prev.left.includes(sourceId)
+        ? "left"
+        : "right";
+      const nextLeft = prev.left.filter((id) => id !== sourceId);
+      const nextRight = prev.right.filter((id) => id !== sourceId);
+      const targetList = targetColumn === "left" ? nextLeft : nextRight;
+
+      let insertIdx = Math.max(0, Math.min(targetIndex, targetList.length));
+      if (sourceColumn === targetColumn) {
+        const oldIdx = prev[sourceColumn].indexOf(sourceId);
+        if (oldIdx !== -1 && oldIdx < targetIndex) {
+          insertIdx = Math.max(0, targetIndex - 1);
+        }
+      }
+      targetList.splice(insertIdx, 0, sourceId);
+
+      return { ...prev, left: nextLeft, right: nextRight };
+    });
+    setDraggingBoxId(null);
+    setDropTarget(null);
+  }
+
+  function toggleBoxCollapse(boxId: EditorBoxId) {
+    updateEditorLayout((prev) => ({
+      ...prev,
+      collapsed: {
+        ...prev.collapsed,
+        [boxId]: !prev.collapsed[boxId],
+      },
+    }));
+  }
+
+  function resetEditorLayout() {
+    setEditorLayout(DEFAULT_EDITOR_LAYOUT);
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.removeItem(EDITOR_LAYOUT_KEY);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    showNotice(
+      "success",
+      t("Editor box layout reset to default.", "এডিটর বক্সের লেআউট ডিফল্ট অবস্থায় ফিরিয়ে আনা হয়েছে।")
+    );
   }
 
   function handleMediaSelect(file: MediaItem) {
@@ -689,16 +997,16 @@ export default function AdminDashboard() {
         caption: "ছবি: খুলনা মেইল",
       });
       inlineMediaCallbackRef.current = null;
-      setMediaPickerOpen(false);
+      closeMediaPicker();
       return;
     }
 
     setForm((prev) => ({
       ...prev,
       image: file.url,
-      imageFileId: file.fileId,
+      imageFileId: file.fileId.startsWith("article-") ? "" : file.fileId,
     }));
-    setMediaPickerOpen(false);
+    closeMediaPicker();
   }
 
   async function handleModalDirectUpload(file: File | undefined) {
@@ -783,10 +1091,25 @@ export default function AdminDashboard() {
       return;
     }
 
+    if (form.categories.length === 0) {
+      showNotice(
+        "error",
+        t(
+          "Please select at least one category.",
+          "অনুগ্রহ করে কমপক্ষে একটি বিভাগ নির্বাচন করুন।"
+        )
+      );
+      return;
+    }
+
+    const hasTopCat = form.categories.some((c) => isTopNewsCategory(c));
     const effectiveSection =
-      isTopNewsCategory(form.category) && form.section !== "lead"
-        ? "featured"
-        : form.section;
+      hasTopCat && form.section !== "lead" ? "featured" : form.section;
+    const primaryCategory =
+      form.categories.find((c) => !isTopNewsCategory(c)) ?? form.categories[0];
+    const primaryHref =
+      editorCategories.find((c) => c.label === primaryCategory)?.href ??
+      form.categoryHref;
 
     const payload = {
       secondaryTitle: form.secondaryTitle.trim() || null,
@@ -794,9 +1117,10 @@ export default function AdminDashboard() {
       slug: form.originalSlug
         ? undefined
         : form.slug.trim() || slugifyHeadline(form.title) || undefined,
-      category: form.category,
-      categoryHref: form.categoryHref,
-      district: form.category === "খুলনাঞ্চল" ? form.district : null,
+      category: primaryCategory,
+      categories: form.categories,
+      categoryHref: primaryHref,
+      district: form.categories.includes("খুলনাঞ্চল") ? form.district : null,
       section: effectiveSection,
       ...(form.originalSlug &&
       effectiveSection !== "lead" &&
@@ -1715,12 +2039,26 @@ export default function AdminDashboard() {
                                 </button>
                               </div>
                             </td>
-                            <td className="whitespace-nowrap px-3 py-3 text-[13.5px] text-[#3c434a]">
-                              <div className="font-semibold">
-                                {article.category}
+                            <td className="px-3 py-3 text-[13.5px] text-[#3c434a]">
+                              <div className="flex flex-wrap gap-1">
+                                {normalizeCategories(
+                                  article.categories,
+                                  article.category
+                                ).map((catName) => (
+                                  <span
+                                    key={catName}
+                                    className={`inline-block px-1.5 py-0.5 text-[11.5px] font-semibold ${
+                                      isTopNewsCategory(catName)
+                                        ? "bg-brand-red/10 text-brand-red"
+                                        : "bg-slate-100 text-[#3c434a]"
+                                    }`}
+                                  >
+                                    {catName}
+                                  </span>
+                                ))}
                               </div>
                               {article.district && (
-                                <div className="text-[12px] text-[#50575e]">
+                                <div className="mt-0.5 text-[12px] text-[#50575e]">
                                   {t("District:", "জেলা:")} {article.district}
                                 </div>
                               )}
@@ -1752,143 +2090,46 @@ export default function AdminDashboard() {
           )}
 
           {/* VIEW 3: WORDPRESS 2-COLUMN EDITOR */}
-          {view === "editor" && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="text-[24px] font-bold text-[#1d2327]">
-                  {form.originalSlug
-                    ? t("Edit Post", "সংবাদ এডিট করুন")
-                    : t("Add New Post", "নতুন সংবাদ যোগ করুন")}
-                </h1>
-                <div className="flex items-center gap-2">
-                  {form.originalSlug && (
-                    <button
-                      type="button"
-                      onClick={openNewPostEditor}
-                      className="cursor-pointer border border-[#8c8f94] bg-white px-3 py-1.5 text-[13.5px] font-semibold text-[#1d2327] hover:border-brand-green hover:text-brand-green"
-                    >
-                      {t("+ New Post", "+ নতুন লিখুন")}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setView("posts")}
-                    className="cursor-pointer border border-[#8c8f94] bg-white px-3 py-1.5 text-[13.5px] font-semibold text-[#1d2327] hover:bg-slate-50"
-                  >
-                    {t("← Back to All Posts", "← সব সংবাদে ফিরে যান")}
-                  </button>
-                </div>
-              </div>
+          {view === "editor" && (() => {
+            const boxMeta: Record<
+              EditorBoxId,
+              { title: string; headerExtra?: React.ReactNode }
+            > = {
+              publish: { title: t("Publish", "প্রকাশনা") },
+              author: {
+                title: t("News Author Title", "প্রতিবেদক (News Author Title)"),
+              },
+              categories: {
+                title: t("Categories", "বিভাগ নির্বাচন"),
+                headerExtra: (
+                  <span className="shrink-0 text-[12px] font-semibold text-[#50575e]">
+                    ({fmtNum(form.categories.length)})
+                  </span>
+                ),
+              },
+              featuredImage: { title: t("Featured Image", "ফিচার্ড ইমেজ") },
+              tags: { title: t("Tags", "ট্যাগ") },
+              quote: {
+                title: t(
+                  "Pull Quote (Optional)",
+                  "বিশেষ উদ্ধৃতি (Pull Quote — ঐচ্ছিক)"
+                ),
+              },
+            };
 
-              <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_325px]">
-                {/* LEFT COLUMN (~70%): Title, Slug, Body, Quote, Reporter */}
-                <div className="min-w-0 space-y-4">
-                  {/* Secondary Title & Headline Inputs */}
-                  <div className="space-y-2.5">
-                    <input
-                      type="text"
-                      aria-label="Secondary Title"
-                      value={form.secondaryTitle}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          secondaryTitle: e.target.value,
-                        }))
-                      }
-                      placeholder="Enter secondary title here"
-                      className="w-full border border-[#8c8f94] bg-white px-4 py-2 text-[15px] font-medium text-[#1d2327] placeholder:text-slate-400 outline-none transition focus:border-brand-green focus:ring-1 focus:ring-brand-green sm:text-[16px]"
-                    />
-                    <input
-                      type="text"
-                      value={form.title}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setForm((prev) => ({
-                          ...prev,
-                          title: val,
-                          slug:
-                            prev.originalSlug || prev.slugEditedManually
-                              ? prev.slug
-                              : slugifyHeadline(val),
-                        }));
-                      }}
-                      placeholder={t(
-                        "Enter news headline here...",
-                        "এখানে সংবাদের শিরোনাম লিখুন..."
-                      )}
-                      className="w-full border border-[#8c8f94] bg-white px-4 py-3 text-[20px] font-bold text-[#1d2327] placeholder:font-medium placeholder:text-slate-400 outline-none transition focus:border-brand-green focus:ring-1 focus:ring-brand-green sm:text-[22px]"
-                    />
-
-                    {/* Permalink Preview */}
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[13px] text-[#50575e]">
-                      <span className="font-semibold">
-                        {t("Permalink:", "স্থায়ী লিঙ্ক:")}
-                      </span>
-                      <span className="text-slate-500">/news/</span>
-                      {form.originalSlug ? (
-                        <span className="font-mono text-[12.5px] text-brand-green">
-                          {form.originalSlug}
-                        </span>
-                      ) : (
-                        <input
-                          type="text"
-                          value={form.slug}
-                          onChange={(e) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              slug: e.target.value,
-                              slugEditedManually: true,
-                            }))
-                          }
-                          placeholder="auto-generated-slug"
-                          className="min-w-[180px] flex-1 border border-[#c3c4c7] bg-white px-2 py-0.5 font-mono text-[12.5px] text-[#1d2327] outline-none focus:border-brand-green"
-                        />
-                      )}
-                    </div>
-                  </div>
-
-                  {/* WordPress Classic TinyMCE Rich Editor */}
-                  {loadingArticleBody && (
-                    <div className="border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] font-semibold text-amber-800">
-                      {t(
-                        "Loading full article content from database...",
-                        "সংবাদের পূর্ণ বিবরণ ডাটাবেজ থেকে লোড হচ্ছে..."
-                      )}
-                    </div>
-                  )}
-                  <ClassicRichEditor
-                    value={form.contentHtml}
-                    editorKey={editorKey}
-                    onChange={(html) =>
-                      setForm((prev) => ({ ...prev, contentHtml: html }))
-                    }
-                    onRequestAddMedia={(insertMedia) => {
-                      inlineMediaCallbackRef.current = insertMedia;
-                      setMediaPickerMode("inline");
-                      setMediaPickerOpen(true);
-                      if (mediaFiles.length === 0) void loadMedia();
-                    }}
-                    secondaryTitle={form.secondaryTitle}
-                    title={form.title}
-                    category={form.category}
-                    district={form.district}
-                    reporter={form.reporter}
-                    image={form.image}
-                    caption={form.caption}
-                    quote={form.quote}
-                  />
-
-                  {/* Pull Quote Metabox */}
-                  <div className="border border-[#c3c4c7] bg-white">
-                    <div className="border-b border-[#c3c4c7] px-4 py-2 text-[14px] font-bold text-[#1d2327]">
-                      {t("Pull Quote (Optional)", "বিশেষ উদ্ধৃতি (Pull Quote — ঐচ্ছিক)")}
-                    </div>
+            const renderBoxBody = (boxId: EditorBoxId) => {
+              switch (boxId) {
+                case "quote":
+                  return (
                     <div className="p-3.5">
                       <textarea
                         rows={2}
                         value={form.quote}
                         onChange={(e) =>
-                          setForm((prev) => ({ ...prev, quote: e.target.value }))
+                          setForm((prev) => ({
+                            ...prev,
+                            quote: e.target.value,
+                          }))
                         }
                         placeholder={t(
                           "Optional highlighted quote from the story...",
@@ -1897,359 +2138,397 @@ export default function AdminDashboard() {
                         className="w-full border border-[#c3c4c7] px-3 py-2 text-[14.5px] outline-none focus:border-brand-green"
                       />
                     </div>
-                  </div>
+                  );
 
-                </div>
-
-                {/* RIGHT METABOX COLUMN (~30%) */}
-                <div className="space-y-4">
-                  {/* Metabox 1: প্রকাশনা (Publish) */}
-                  <div className="border border-[#c3c4c7] bg-white">
-                    <div className="border-b border-[#c3c4c7] px-4 py-2.5 text-[14.5px] font-bold text-[#1d2327]">
-                      {t("Publish", "প্রকাশনা")}
-                    </div>
-                    <div className="space-y-3 p-4 text-[14px]">
-                      <div>
-                        <label
-                          htmlFor="post-status"
-                          className="mb-1 block text-[13px] font-semibold text-[#50575e]"
-                        >
-                          {t("Status", "অবস্থা")}
-                        </label>
-                        <select
-                          id="post-status"
-                          value={form.isPublished ? "published" : "draft"}
-                          onChange={(e) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              isPublished: e.target.value === "published",
-                            }))
-                          }
-                          className="w-full border border-[#8c8f94] bg-white px-2.5 py-1.5 text-[14px] outline-none focus:border-brand-green"
-                        >
-                          <option value="published">
-                            {t("Published", "প্রকাশিত (Published)")}
-                          </option>
-                          <option value="draft">
-                            {t("Draft", "খসড়া (Draft)")}
-                          </option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="post-section"
-                          className="mb-1 block text-[13px] font-semibold text-[#50575e]"
-                        >
-                          {t("Homepage Section", "হোমপেজ সেকশন")}
-                        </label>
-                        <select
-                          id="post-section"
-                          value={form.section}
-                          onChange={(e) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              section: e.target.value,
-                            }))
-                          }
-                          className="w-full border border-[#8c8f94] bg-white px-2.5 py-1.5 text-[14px] outline-none focus:border-brand-green"
-                        >
-                          {ADMIN_SECTIONS.map((sec) => (
-                            <option key={sec.value} value={sec.value}>
-                              {lang === "en" ? sec.labelEn : sec.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      {form.originalSlug && form.isPublished && (
-                        <div className="pt-1">
-                          <Link
-                            href={`/news/${encodeURIComponent(form.originalSlug)}`}
-                            target="_blank"
-                            className="inline-block text-[13px] font-semibold text-[#2271b1] hover:underline"
+                case "publish":
+                  return (
+                    <>
+                      <div className="space-y-3 p-4 text-[14px]">
+                        <div>
+                          <label
+                            htmlFor="post-status"
+                            className="mb-1 block text-[13px] font-semibold text-[#50575e]"
                           >
-                            {t("View Published Post ↗", "প্রকাশিত সংবাদটি দেখুন ↗")}
-                          </Link>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 border-t border-[#c3c4c7] bg-[#f6f7f7] px-4 py-3">
-                      <button
-                        type="button"
-                        disabled={saving}
-                        onClick={() => void handleSaveArticle(false)}
-                        className="cursor-pointer border border-[#8c8f94] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#1d2327] transition hover:border-brand-red hover:text-brand-red disabled:opacity-50"
-                      >
-                        {t("Save Draft", "খসড়া সেভ")}
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={saving}
-                        onClick={() => void handleSaveArticle(true)}
-                        className="cursor-pointer bg-brand-green px-4 py-1.5 text-[14px] font-bold text-white transition hover:bg-brand-green-deep disabled:opacity-60"
-                      >
-                        {saving
-                          ? t("Saving...", "সংরক্ষণ হচ্ছে...")
-                          : form.originalSlug
-                            ? t("Update", "আপডেট করুন")
-                            : t("Publish", "প্রকাশ করুন")}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Metabox 1.5: News Author Title (প্রতিবেদক / ডেস্ক) */}
-                  <div className="border border-[#c3c4c7] bg-white">
-                    <div className="flex items-center justify-between border-b border-[#c3c4c7] px-4 py-2.5">
-                      <span className="text-[14.5px] font-bold text-[#1d2327]">
-                        {t("News Author Title", "প্রতিবেদক (News Author Title)")}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={
-                          authorBoxOpen
-                            ? t("Collapse box", "বক্স গুটিয়ে রাখুন")
-                            : t("Expand box", "বক্স খুলুন")
-                        }
-                        aria-expanded={authorBoxOpen}
-                        onClick={() => setAuthorBoxOpen((prev) => !prev)}
-                        className="cursor-pointer px-1 text-[12px] text-[#50575e] transition hover:text-[#1d2327]"
-                      >
-                        {authorBoxOpen ? "▲" : "▼"}
-                      </button>
-                    </div>
-                    {authorBoxOpen && (
-                      <div className="space-y-2.5 p-4">
-                        <label
-                          htmlFor="news-author-title"
-                          className="block text-[13px] font-semibold text-[#50575e]"
-                        >
-                          {t("Author / Desk Title", "News Author Title")}
-                        </label>
-                        <input
-                          id="news-author-title"
-                          name="news_author_title"
-                          list="saved-news-author-titles"
-                          autoComplete="on"
-                          type="text"
-                          value={form.reporter}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            writeLastReporter(val);
-                            setForm((prev) => ({
-                              ...prev,
-                              reporter: val,
-                            }));
-                          }}
-                          placeholder={t(
-                            "e.g. নিজস্ব প্রতিবেদক, ঢাকা / Staff Correspondent",
-                            "যেমন: নিজস্ব প্রতিবেদক, ঢাকা / নিজস্ব প্রতিবেদক, খুলনা"
-                          )}
-                          className="w-full border border-[#8c8f94] bg-white px-3 py-2 text-[14px] text-[#1d2327] outline-none focus:border-brand-green focus:ring-1 focus:ring-brand-green"
-                        />
-                        <datalist id="saved-news-author-titles">
-                          {authorSuggestions.map((name, idx) => (
-                            <option key={`${name}-${idx}`} value={name} />
-                          ))}
-                        </datalist>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Metabox 2: বিভাগ (Categories) */}
-                  <div className="border border-[#c3c4c7] bg-white">
-                    <div className="border-b border-[#c3c4c7] px-4 py-2.5 text-[14.5px] font-bold text-[#1d2327]">
-                      {t("Categories", "বিভাগ নির্বাচন")}
-                    </div>
-
-                    {/* Top News (Lead + 9 Featured Grid) quick selector */}
-                    <div className="border-b border-[#c3c4c7] bg-red-50/60 px-4 py-3 text-[14px]">
-                      <label className="flex cursor-pointer items-start gap-2.5">
-                        <input
-                          type="checkbox"
-                          checked={
-                            form.section === "lead" ||
-                            form.section === "featured"
-                          }
-                          onChange={(e) =>
-                            setForm((prev) => {
-                              const checked = e.target.checked;
-                              if (checked) {
-                                return {
-                                  ...prev,
-                                  section:
-                                    prev.section === "lead"
-                                      ? "lead"
-                                      : "featured",
-                                };
-                              }
-                              const fallbackCat =
-                                editorCategories.find(
-                                  (c) => !isTopNewsCategory(c.label)
-                                ) ?? DEFAULT_REGULAR_CATEGORY;
-                              return {
-                                ...prev,
-                                section: "general",
-                                ...(isTopNewsCategory(prev.category)
-                                  ? {
-                                      category: fallbackCat.label,
-                                      categoryHref: fallbackCat.href,
-                                    }
-                                  : {}),
-                              };
-                            })
-                          }
-                          className="mt-1 accent-brand-red"
-                        />
-                        <span>
-                          <span className="block font-bold text-brand-red">
-                            {t("★ Top News", "★ টপ নিউজ")}
-                          </span>
-                          <span className="block text-[12px] text-[#50575e]">
-                            {t(
-                              "Shows in Lead & Top 10 news grid",
-                              "লিড ও শীর্ষ ১০ সংবাদে দেখাবে"
-                            )}
-                          </span>
-                        </span>
-                      </label>
-
-                      {(form.section === "lead" ||
-                        form.section === "featured") && (
-                        <div className="mt-2.5 flex flex-wrap gap-1.5 pl-6">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setForm((prev) => ({ ...prev, section: "lead" }))
-                            }
-                            className={`cursor-pointer border px-2.5 py-1 text-[12px] font-bold transition ${
-                              form.section === "lead"
-                                ? "border-brand-red bg-brand-red text-white"
-                                : "border-[#c3c4c7] bg-white text-[#1d2327] hover:border-brand-red"
-                            }`}
-                          >
-                            {t("★ Main Lead (1st)", "★ প্রধান লিড (১ম)")}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
+                            {t("Status", "অবস্থা")}
+                          </label>
+                          <select
+                            id="post-status"
+                            value={form.isPublished ? "published" : "draft"}
+                            onChange={(e) =>
                               setForm((prev) => ({
                                 ...prev,
-                                section: "featured",
+                                isPublished: e.target.value === "published",
                               }))
                             }
-                            className={`cursor-pointer border px-2.5 py-1 text-[12px] font-bold transition ${
-                              form.section === "featured"
-                                ? "border-brand-green bg-brand-green text-white"
-                                : "border-[#c3c4c7] bg-white text-[#1d2327] hover:border-brand-green"
-                            }`}
+                            className="w-full border border-[#8c8f94] bg-white px-2.5 py-1.5 text-[14px] outline-none focus:border-brand-green"
                           >
-                            {t("Remaining 9 (Top Grid)", "বাকি ৯টি (শীর্ষ গ্রিড)")}
-                          </button>
+                            <option value="published">
+                              {t("Published", "প্রকাশিত (Published)")}
+                            </option>
+                            <option value="draft">
+                              {t("Draft", "খসড়া (Draft)")}
+                            </option>
+                          </select>
                         </div>
-                      )}
-                    </div>
 
-                    <div className="max-h-[240px] space-y-1.5 overflow-y-auto px-4 py-3 text-[14px]">
-                      {editorCategories.map((cat, idx) => {
-                        const isTopCat = isTopNewsCategory(cat.label);
-                        const isChecked = form.category === cat.label;
-                        return (
+                        <div>
                           <label
-                            key={`${cat.label}-${idx}`}
-                            className={`flex cursor-pointer items-center gap-2 py-0.5 hover:text-brand-green ${
-                              isTopCat ? "font-semibold" : ""
-                            }`}
+                            htmlFor="post-section"
+                            className="mb-1 block text-[13px] font-semibold text-[#50575e]"
                           >
-                            <input
-                              type="radio"
-                              name="article-category"
-                              checked={isChecked}
-                              onChange={() =>
+                            {t("Homepage Section", "হোমপেজ সেকশন")}
+                          </label>
+                          <select
+                            id="post-section"
+                            value={form.section}
+                            onChange={(e) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                section: e.target.value,
+                              }))
+                            }
+                            className="w-full border border-[#8c8f94] bg-white px-2.5 py-1.5 text-[14px] outline-none focus:border-brand-green"
+                          >
+                            {ADMIN_SECTIONS.map((sec) => (
+                              <option key={sec.value} value={sec.value}>
+                                {lang === "en" ? sec.labelEn : sec.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {form.originalSlug && form.isPublished && (
+                          <div className="pt-1">
+                            <Link
+                              href={`/news/${encodeURIComponent(form.originalSlug)}`}
+                              target="_blank"
+                              className="inline-block text-[13px] font-semibold text-[#2271b1] hover:underline"
+                            >
+                              {t(
+                                "View Published Post ↗",
+                                "প্রকাশিত সংবাদটি দেখুন ↗"
+                              )}
+                            </Link>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 border-t border-[#c3c4c7] bg-[#f6f7f7] px-4 py-3">
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => void handleSaveArticle(false)}
+                          className="cursor-pointer border border-[#8c8f94] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#1d2327] transition hover:border-brand-red hover:text-brand-red disabled:opacity-50"
+                        >
+                          {t("Save Draft", "খসড়া সেভ")}
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => void handleSaveArticle(true)}
+                          className="cursor-pointer bg-brand-green px-4 py-1.5 text-[14px] font-bold text-white transition hover:bg-brand-green-deep disabled:opacity-60"
+                        >
+                          {saving
+                            ? t("Saving...", "সংরক্ষণ হচ্ছে...")
+                            : form.originalSlug
+                              ? t("Update", "আপডেট করুন")
+                              : t("Publish", "প্রকাশ করুন")}
+                        </button>
+                      </div>
+                    </>
+                  );
+
+                case "author":
+                  return (
+                    <div className="space-y-2.5 p-4">
+                      <label
+                        htmlFor="news-author-title"
+                        className="block text-[13px] font-semibold text-[#50575e]"
+                      >
+                        {t("Author / Desk Title", "News Author Title")}
+                      </label>
+                      <input
+                        id="news-author-title"
+                        name="news_author_title"
+                        list="saved-news-author-titles"
+                        autoComplete="on"
+                        type="text"
+                        value={form.reporter}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          writeLastReporter(val);
+                          setForm((prev) => ({
+                            ...prev,
+                            reporter: val,
+                          }));
+                        }}
+                        placeholder={t(
+                          "e.g. নিজস্ব প্রতিবেদক, ঢাকা / Staff Correspondent",
+                          "যেমন: নিজস্ব প্রতিবেদক, ঢাকা / নিজস্ব প্রতিবেদক, খুলনা"
+                        )}
+                        className="w-full border border-[#8c8f94] bg-white px-3 py-2 text-[14px] text-[#1d2327] outline-none focus:border-brand-green focus:ring-1 focus:ring-brand-green"
+                      />
+                      <datalist id="saved-news-author-titles">
+                        {authorSuggestions.map((name, idx) => (
+                          <option key={`${name}-${idx}`} value={name} />
+                        ))}
+                      </datalist>
+                    </div>
+                  );
+
+                case "categories":
+                  return (
+                    <>
+                      {/* Top News (Lead + 9 Featured Grid) quick selector */}
+                      <div className="border-b border-[#c3c4c7] bg-red-50/60 px-4 py-3 text-[14px]">
+                        <label className="flex cursor-pointer items-start gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={
+                              form.section === "lead" ||
+                              form.section === "featured" ||
+                              form.categories.some((c) => isTopNewsCategory(c))
+                            }
+                            onChange={(e) =>
+                              setForm((prev) => {
+                                const checked = e.target.checked;
+                                if (checked) {
+                                  const hasTop = prev.categories.some((c) =>
+                                    isTopNewsCategory(c)
+                                  );
+                                  const nextCats = hasTop
+                                    ? prev.categories
+                                    : [TOP_NEWS_CATEGORY, ...prev.categories];
+                                  const primaryLabel =
+                                    nextCats.find(
+                                      (c) => !isTopNewsCategory(c)
+                                    ) ?? nextCats[0];
+                                  const primaryHref =
+                                    editorCategories.find(
+                                      (c) => c.label === primaryLabel
+                                    )?.href ?? prev.categoryHref;
+                                  return {
+                                    ...prev,
+                                    categories: nextCats,
+                                    category: primaryLabel,
+                                    categoryHref: primaryHref,
+                                    section:
+                                      prev.section === "lead"
+                                        ? "lead"
+                                        : "featured",
+                                  };
+                                }
+                                const nextCats = prev.categories.filter(
+                                  (c) => !isTopNewsCategory(c)
+                                );
+                                const fallbackCat =
+                                  editorCategories.find(
+                                    (c) => !isTopNewsCategory(c.label)
+                                  ) ?? DEFAULT_REGULAR_CATEGORY;
+                                const finalCats =
+                                  nextCats.length > 0
+                                    ? nextCats
+                                    : [fallbackCat.label];
+                                const primaryLabel = finalCats[0];
+                                const primaryHref =
+                                  editorCategories.find(
+                                    (c) => c.label === primaryLabel
+                                  )?.href ?? fallbackCat.href;
+                                return {
+                                  ...prev,
+                                  categories: finalCats,
+                                  category: primaryLabel,
+                                  categoryHref: primaryHref,
+                                  section: "general",
+                                };
+                              })
+                            }
+                            className="mt-1 accent-brand-red"
+                          />
+                          <span>
+                            <span className="block font-bold text-brand-red">
+                              {t("★ Top News", "★ টপ নিউজ")}
+                            </span>
+                            <span className="block text-[12px] text-[#50575e]">
+                              {t(
+                                "Shows in Lead & Top 10 news grid",
+                                "লিড ও শীর্ষ ১০ সংবাদে দেখাবে"
+                              )}
+                            </span>
+                          </span>
+                        </label>
+
+                        {(form.section === "lead" ||
+                          form.section === "featured" ||
+                          form.categories.some((c) =>
+                            isTopNewsCategory(c)
+                          )) && (
+                          <div className="mt-2.5 flex flex-wrap gap-1.5 pl-6">
+                            <button
+                              type="button"
+                              onClick={() =>
                                 setForm((prev) => ({
                                   ...prev,
-                                  category: cat.label,
-                                  categoryHref: cat.href,
-                                  ...(isTopCat
-                                    ? {
-                                        section:
-                                          prev.section === "lead"
-                                            ? "lead"
-                                            : "featured",
-                                      }
-                                    : {}),
+                                  section: "lead",
                                 }))
                               }
-                              className={
-                                isTopCat
-                                  ? "accent-brand-red"
-                                  : "accent-brand-green"
-                              }
-                            />
-                            <span
-                              className={
-                                isChecked
-                                  ? isTopCat
-                                    ? "font-bold text-brand-red"
-                                    : "font-bold text-brand-green"
-                                  : ""
-                              }
+                              className={`cursor-pointer border px-2.5 py-1 text-[12px] font-bold transition ${
+                                form.section === "lead"
+                                  ? "border-brand-red bg-brand-red text-white"
+                                  : "border-[#c3c4c7] bg-white text-[#1d2327] hover:border-brand-red"
+                              }`}
                             >
-                              {cat.label}
-                            </span>
-                            {isTopCat && (
-                              <span className="ml-auto bg-brand-red px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
-                                ★ Top 10
+                              {t("★ Main Lead (1st)", "★ প্রধান লিড (১ম)")}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  section: "featured",
+                                }))
+                              }
+                              className={`cursor-pointer border px-2.5 py-1 text-[12px] font-bold transition ${
+                                form.section === "featured"
+                                  ? "border-brand-green bg-brand-green text-white"
+                                  : "border-[#c3c4c7] bg-white text-[#1d2327] hover:border-brand-green"
+                              }`}
+                            >
+                              {t(
+                                "Remaining 9 (Top Grid)",
+                                "বাকি ৯টি (শীর্ষ গ্রিড)"
+                              )}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="max-h-[260px] space-y-1.5 overflow-y-auto px-4 py-3 text-[14px]">
+                        {editorCategories.map((cat, idx) => {
+                          const isTopCat = isTopNewsCategory(cat.label);
+                          const isChecked = form.categories.includes(cat.label);
+                          return (
+                            <label
+                              key={`${cat.label}-${idx}`}
+                              className={`flex cursor-pointer items-center gap-2 py-0.5 hover:text-brand-green ${
+                                isTopCat ? "font-semibold" : ""
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() =>
+                                  setForm((prev) => {
+                                    const exists = prev.categories.includes(
+                                      cat.label
+                                    );
+                                    const nextCats = exists
+                                      ? prev.categories.filter(
+                                          (c) => c !== cat.label
+                                        )
+                                      : [...prev.categories, cat.label];
+
+                                    const primaryLabel =
+                                      nextCats.find(
+                                        (c) => !isTopNewsCategory(c)
+                                      ) ??
+                                      nextCats[0] ??
+                                      "";
+                                    const primaryHref =
+                                      editorCategories.find(
+                                        (c) => c.label === primaryLabel
+                                      )?.href ?? prev.categoryHref;
+
+                                    const nextSection = isTopCat
+                                      ? exists
+                                        ? "general"
+                                        : prev.section === "lead"
+                                          ? "lead"
+                                          : "featured"
+                                      : prev.section;
+
+                                    return {
+                                      ...prev,
+                                      categories: nextCats,
+                                      category: primaryLabel,
+                                      categoryHref: primaryHref,
+                                      section: nextSection,
+                                    };
+                                  })
+                                }
+                                className={
+                                  isTopCat
+                                    ? "accent-brand-red"
+                                    : "accent-brand-green"
+                                }
+                              />
+                              <span
+                                className={
+                                  isChecked
+                                    ? isTopCat
+                                      ? "font-bold text-brand-red"
+                                      : "font-bold text-brand-green"
+                                    : ""
+                                }
+                              >
+                                {cat.label}
                               </span>
+                              {isTopCat && (
+                                <span className="ml-auto bg-brand-red px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                                  ★ Top 10
+                                </span>
+                              )}
+                            </label>
+                          );
+                        })}
+                      </div>
+
+                      {form.categories.includes("খুলনাঞ্চল") && (
+                        <div className="border-t border-[#c3c4c7] bg-emerald-50/50 px-4 py-3">
+                          <label
+                            htmlFor="khulna-district"
+                            className="mb-1 block text-[13px] font-bold text-brand-green-deep"
+                          >
+                            {t(
+                              "Select District (Khulna Division)",
+                              "জেলা নির্বাচন করুন (খুলনা বিভাগ)"
                             )}
                           </label>
-                        );
-                      })}
-                    </div>
+                          <select
+                            id="khulna-district"
+                            value={form.district}
+                            onChange={(e) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                district: e.target.value,
+                              }))
+                            }
+                            className="w-full border border-brand-green bg-white px-2.5 py-1.5 text-[14px] outline-none"
+                          >
+                            {ADMIN_KHULNA_DISTRICTS.map((dist) => (
+                              <option key={dist} value={dist}>
+                                {dist}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+                    </>
+                  );
 
-                    {form.category === "খুলনাঞ্চল" && (
-                      <div className="border-t border-[#c3c4c7] bg-emerald-50/50 px-4 py-3">
-                        <label
-                          htmlFor="khulna-district"
-                          className="mb-1 block text-[13px] font-bold text-brand-green-deep"
-                        >
-                          {t("Select District (Khulna Division)", "জেলা নির্বাচন করুন (খুলনা বিভাগ)")}
-                        </label>
-                        <select
-                          id="khulna-district"
-                          value={form.district}
-                          onChange={(e) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              district: e.target.value,
-                            }))
-                          }
-                          className="w-full border border-brand-green bg-white px-2.5 py-1.5 text-[14px] outline-none"
-                        >
-                          {ADMIN_KHULNA_DISTRICTS.map((dist) => (
-                            <option key={dist} value={dist}>
-                              {dist}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Metabox 3: ফিচার্ড ইমেজ (ImageKit Upload + Picker) */}
-                  <div className="border border-[#c3c4c7] bg-white">
-                    <div className="border-b border-[#c3c4c7] px-4 py-2.5 text-[14.5px] font-bold text-[#1d2327]">
-                      {t("Featured Image", "ফিচার্ড ইমেজ")}
-                    </div>
+                case "featuredImage":
+                  return (
                     <div className="space-y-3 p-4">
                       {form.image ? (
                         <div className="space-y-2">
                           <div className="relative aspect-[16/10] w-full overflow-hidden border border-slate-200 bg-slate-100">
                             <Image
                               src={form.image}
-                              alt={form.title || t("Featured image", "ফিচার্ড ছবি")}
+                              alt={
+                                form.title ||
+                                t("Featured image", "ফিচার্ড ছবি")
+                              }
                               fill
                               sizes="300px"
                               className="object-cover object-center"
@@ -2281,6 +2560,10 @@ export default function AdminDashboard() {
                       ) : (
                         <div
                           onDragOver={(e) => {
+                            if (
+                              e.dataTransfer.types.includes(METABOX_DRAG_MIME)
+                            )
+                              return;
                             e.preventDefault();
                             setDragActive(true);
                           }}
@@ -2296,14 +2579,20 @@ export default function AdminDashboard() {
                           <span className="text-[24px]">📷</span>
                           <p className="mt-1.5 text-[13.5px] font-bold text-[#1d2327]">
                             {imageUploading
-                              ? t("Uploading to ImageKit...", "ImageKit-এ আপলোড হচ্ছে...")
+                              ? t(
+                                  "Uploading to ImageKit...",
+                                  "ImageKit-এ আপলোড হচ্ছে..."
+                                )
                               : t(
                                   "Drag & drop image or click to upload",
                                   "ছবি ড্র্যাগ করে ছাড়ুন বা ক্লিক করুন"
                                 )}
                           </p>
                           <p className="mt-0.5 text-[12px] text-[#50575e]">
-                            {t("JPG, PNG, WebP (max 10 MB)", "JPG, PNG, WebP (সর্বোচ্চ ১০ MB)")}
+                            {t(
+                              "JPG, PNG, WebP (max 10 MB)",
+                              "JPG, PNG, WebP (সর্বোচ্চ ১০ MB)"
+                            )}
                           </p>
                         </div>
                       )}
@@ -2327,7 +2616,10 @@ export default function AdminDashboard() {
                         }}
                         className="w-full cursor-pointer border border-[#2271b1] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#2271b1] transition hover:bg-[#2271b1] hover:text-white"
                       >
-                        {t("Choose from Media Library", "মিডিয়া লাইব্রেরি থেকে বাছুন")}
+                        {t(
+                          "Choose from Media Library",
+                          "মিডিয়া লাইব্রেরি থেকে বাছুন"
+                        )}
                       </button>
 
                       <div>
@@ -2352,13 +2644,10 @@ export default function AdminDashboard() {
                         />
                       </div>
                     </div>
-                  </div>
+                  );
 
-                  {/* Metabox 4: ট্যাগ (Tags) */}
-                  <div className="border border-[#c3c4c7] bg-white">
-                    <div className="border-b border-[#c3c4c7] px-4 py-2.5 text-[14.5px] font-bold text-[#1d2327]">
-                      {t("Tags", "ট্যাগ")}
-                    </div>
+                case "tags":
+                  return (
                     <div className="space-y-3 p-4">
                       <div className="flex gap-1.5">
                         <input
@@ -2366,7 +2655,10 @@ export default function AdminDashboard() {
                           value={tagInput}
                           onChange={(e) => setTagInput(e.target.value)}
                           onKeyDown={handleTagKeyDown}
-                          placeholder={t("Type a tag & press Enter", "ট্যাগ লিখে Enter চাপুন")}
+                          placeholder={t(
+                            "Type a tag & press Enter",
+                            "ট্যাগ লিখে Enter চাপুন"
+                          )}
                           className="min-w-0 flex-1 border border-[#c3c4c7] px-2.5 py-1.5 text-[13.5px] outline-none focus:border-brand-green"
                         />
                         <button
@@ -2383,7 +2675,7 @@ export default function AdminDashboard() {
                           {form.tags.map((tag, idx) => (
                             <span
                               key={`${tag}-${idx}`}
-                              className="inline-flex items-center gap-1.5 bg-emerald-50 border border-brand-green/40 px-2 py-0.5 text-[12.5px] font-semibold text-brand-green-deep"
+                              className="inline-flex items-center gap-1.5 border border-brand-green/40 bg-emerald-50 px-2 py-0.5 text-[12.5px] font-semibold text-brand-green-deep"
                             >
                               {tag}
                               <button
@@ -2401,7 +2693,10 @@ export default function AdminDashboard() {
 
                       <div>
                         <p className="mb-1 text-[12px] font-medium text-[#50575e]">
-                          {t("Quick Tags (click to add):", "জনপ্রিয় ট্যাগ (এক ক্লিকে যোগ করুন):")}
+                          {t(
+                            "Quick Tags (click to add):",
+                            "জনপ্রিয় ট্যাগ (এক ক্লিকে যোগ করুন):"
+                          )}
                         </p>
                         <div className="flex flex-wrap gap-1">
                           {QUICK_TAGS.map((qt) => (
@@ -2417,11 +2712,249 @@ export default function AdminDashboard() {
                         </div>
                       </div>
                     </div>
+                  );
+              }
+            };
+
+            const renderColumn = (column: EditorColumnId) => {
+              const ids = editorLayout[column];
+              const isEndDropTarget =
+                dropTarget?.column === column &&
+                dropTarget.index === ids.length;
+              return (
+                <>
+                  {ids.map((boxId, idx) => {
+                    const meta = boxMeta[boxId];
+                    return (
+                      <DraggableMetabox
+                        key={boxId}
+                        id={boxId}
+                        column={column}
+                        index={idx}
+                        totalInColumn={ids.length}
+                        title={meta.title}
+                        headerExtra={meta.headerExtra}
+                        collapsed={Boolean(editorLayout.collapsed[boxId])}
+                        isDragging={draggingBoxId === boxId}
+                        isDropTarget={
+                          dropTarget?.column === column &&
+                          dropTarget.index === idx &&
+                          draggingBoxId !== boxId
+                        }
+                        onDragStart={(id) => setDraggingBoxId(id)}
+                        onDragEnd={() => {
+                          setDraggingBoxId(null);
+                          setDropTarget(null);
+                        }}
+                        onDragOverBox={(col, targetIdx) => {
+                          setDropTarget({ column: col, index: targetIdx });
+                        }}
+                        onDropOnBox={(sourceId, col, targetIdx) => {
+                          moveBoxToPosition(sourceId, col, targetIdx);
+                        }}
+                        onMoveUp={() => moveBoxInColumn(boxId, column, -1)}
+                        onMoveDown={() => moveBoxInColumn(boxId, column, 1)}
+                        onSwapColumn={() => swapBoxColumn(boxId, column)}
+                        onToggleCollapse={() => toggleBoxCollapse(boxId)}
+                        labels={{
+                          dragHint: t(
+                            "Drag header to move this box",
+                            "বক্সটি সরাতে হেডার টেনে নিন"
+                          ),
+                          moveUp: t("Move up", "উপরে নিন"),
+                          moveDown: t("Move down", "নিচে নিন"),
+                          swapToOther:
+                            column === "left"
+                              ? t("Move to right column", "ডান পাশে নিন")
+                              : t("Move to left column", "বাম পাশে নিন"),
+                          collapse: t("Collapse box", "বক্স গুটিয়ে রাখুন"),
+                          expand: t("Expand box", "বক্স খুলুন"),
+                        }}
+                      >
+                        {renderBoxBody(boxId)}
+                      </DraggableMetabox>
+                    );
+                  })}
+
+                  {(draggingBoxId !== null || ids.length === 0) && (
+                    <div
+                      onDragOver={(e) => {
+                        if (!e.dataTransfer.types.includes(METABOX_DRAG_MIME))
+                          return;
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = "move";
+                        setDropTarget({ column, index: ids.length });
+                      }}
+                      onDrop={(e) => {
+                        const sourceId = readDraggedBoxId(e);
+                        if (!sourceId) return;
+                        e.preventDefault();
+                        moveBoxToPosition(sourceId, column, ids.length);
+                      }}
+                      className={`border-2 border-dashed px-4 py-5 text-center text-[13px] font-semibold transition ${
+                        isEndDropTarget
+                          ? "border-brand-green bg-emerald-50 text-brand-green"
+                          : "border-[#c3c4c7] bg-[#f6f7f7] text-[#50575e]"
+                      }`}
+                    >
+                      {t("Drop box here", "বক্সটি এখানে ছাড়ুন")}
+                    </div>
+                  )}
+                </>
+              );
+            };
+
+            return (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h1 className="text-[24px] font-bold text-[#1d2327]">
+                      {form.originalSlug
+                        ? t("Edit Post", "সংবাদ এডিট করুন")
+                        : t("Add New Post", "নতুন সংবাদ যোগ করুন")}
+                    </h1>
+                    <p className="text-[12px] text-[#50575e]">
+                      {t(
+                        "Drag any box header (⋮⋮) or use ↑ ↓ ⇄ to rearrange like WordPress.",
+                        "যেকোনো বক্সের হেডার (⋮⋮) টেনে বা ↑ ↓ ⇄ বাটন দিয়ে ওয়ার্ডপ্রেসের মতো সাজিয়ে নিন।"
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={resetEditorLayout}
+                      className="cursor-pointer border border-[#c3c4c7] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#50575e] hover:border-brand-green hover:text-brand-green"
+                    >
+                      {t("↺ Reset Layout", "↺ লেআউট রিসেট")}
+                    </button>
+                    {form.originalSlug && (
+                      <button
+                        type="button"
+                        onClick={openNewPostEditor}
+                        className="cursor-pointer border border-[#8c8f94] bg-white px-3 py-1.5 text-[13.5px] font-semibold text-[#1d2327] hover:border-brand-green hover:text-brand-green"
+                      >
+                        {t("+ New Post", "+ নতুন লিখুন")}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setView("posts")}
+                      className="cursor-pointer border border-[#8c8f94] bg-white px-3 py-1.5 text-[13.5px] font-semibold text-[#1d2327] hover:bg-slate-50"
+                    >
+                      {t("← Back to All Posts", "← সব সংবাদে ফিরে যান")}
+                    </button>
                   </div>
                 </div>
+
+                <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_325px]">
+                  {/* LEFT COLUMN (~70%): Title, Slug, Editor + Draggable Boxes */}
+                  <div className="min-w-0 space-y-4">
+                    {/* Secondary Title & Headline Inputs */}
+                    <div className="space-y-2.5">
+                      <input
+                        type="text"
+                        aria-label="Secondary Title"
+                        value={form.secondaryTitle}
+                        onChange={(e) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            secondaryTitle: e.target.value,
+                          }))
+                        }
+                        placeholder="Enter secondary title here"
+                        className="w-full border border-[#8c8f94] bg-white px-4 py-2 text-[15px] font-medium text-[#1d2327] placeholder:text-slate-400 outline-none transition focus:border-brand-green focus:ring-1 focus:ring-brand-green sm:text-[16px]"
+                      />
+                      <input
+                        type="text"
+                        value={form.title}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setForm((prev) => ({
+                            ...prev,
+                            title: val,
+                            slug:
+                              prev.originalSlug || prev.slugEditedManually
+                                ? prev.slug
+                                : slugifyHeadline(val),
+                          }));
+                        }}
+                        placeholder={t(
+                          "Enter news headline here...",
+                          "এখানে সংবাদের শিরোনাম লিখুন..."
+                        )}
+                        className="w-full border border-[#8c8f94] bg-white px-4 py-3 text-[20px] font-bold text-[#1d2327] placeholder:font-medium placeholder:text-slate-400 outline-none transition focus:border-brand-green focus:ring-1 focus:ring-brand-green sm:text-[22px]"
+                      />
+
+                      {/* Permalink Preview */}
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[13px] text-[#50575e]">
+                        <span className="font-semibold">
+                          {t("Permalink:", "স্থায়ী লিঙ্ক:")}
+                        </span>
+                        <span className="text-slate-500">/news/</span>
+                        {form.originalSlug ? (
+                          <span className="font-mono text-[12.5px] text-brand-green">
+                            {form.originalSlug}
+                          </span>
+                        ) : (
+                          <input
+                            type="text"
+                            value={form.slug}
+                            onChange={(e) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                slug: e.target.value,
+                                slugEditedManually: true,
+                              }))
+                            }
+                            placeholder="auto-generated-slug"
+                            className="min-w-[180px] flex-1 border border-[#c3c4c7] bg-white px-2 py-0.5 font-mono text-[12.5px] text-[#1d2327] outline-none focus:border-brand-green"
+                          />
+                        )}
+                      </div>
+                    </div>
+
+                    {/* WordPress Classic TinyMCE Rich Editor */}
+                    {loadingArticleBody && (
+                      <div className="border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] font-semibold text-amber-800">
+                        {t(
+                          "Loading full article content from database...",
+                          "সংবাদের পূর্ণ বিবরণ ডাটাবেজ থেকে লোড হচ্ছে..."
+                        )}
+                      </div>
+                    )}
+                    <ClassicRichEditor
+                      value={form.contentHtml}
+                      editorKey={editorKey}
+                      onChange={(html) =>
+                        setForm((prev) => ({ ...prev, contentHtml: html }))
+                      }
+                      onRequestAddMedia={(insertMedia) => {
+                        inlineMediaCallbackRef.current = insertMedia;
+                        setMediaPickerMode("inline");
+                        setMediaPickerOpen(true);
+                        if (mediaFiles.length === 0) void loadMedia();
+                      }}
+                      secondaryTitle={form.secondaryTitle}
+                      title={form.title}
+                      category={form.category}
+                      district={form.district}
+                      reporter={form.reporter}
+                      image={form.image}
+                      caption={form.caption}
+                      quote={form.quote}
+                    />
+
+                    {/* Draggable Metaboxes in Left Column */}
+                    <div className="space-y-4">{renderColumn("left")}</div>
+                  </div>
+
+                  {/* RIGHT METABOX COLUMN (~30%): Draggable Boxes */}
+                  <div className="space-y-4">{renderColumn("right")}</div>
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* VIEW 3.4: CATEGORIES & NAVBAR MANAGER */}
           {view === "categories" && (
@@ -2522,7 +3055,7 @@ export default function AdminDashboard() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => void loadMedia()}
+                    onClick={() => void loadMedia(mediaPageSearch)}
                     className="cursor-pointer border border-[#8c8f94] bg-white px-3 py-2 text-[13.5px] font-semibold text-[#1d2327] hover:bg-slate-50"
                   >
                     {t("Refresh", "রিফ্রেশ")}
@@ -2539,6 +3072,43 @@ export default function AdminDashboard() {
                   }
                 />
               </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void loadMedia(mediaPageSearch);
+                }}
+                className="flex flex-wrap items-center gap-2 border border-[#c3c4c7] bg-white px-4 py-3"
+              >
+                <input
+                  type="search"
+                  value={mediaPageSearch}
+                  onChange={(e) => setMediaPageSearch(e.target.value)}
+                  placeholder={t(
+                    "Search image by name or news title...",
+                    "ছবির নাম বা সংবাদের শিরোনাম লিখে খুঁজুন..."
+                  )}
+                  className="min-w-[220px] flex-1 border border-[#8c8f94] bg-white px-3 py-1.5 text-[14px] text-[#1d2327] outline-none focus:border-brand-green"
+                />
+                <button
+                  type="submit"
+                  className="cursor-pointer border border-brand-green bg-brand-green px-4 py-1.5 text-[13.5px] font-bold text-white transition hover:bg-brand-green-deep"
+                >
+                  {t("Search", "খুঁজুন")}
+                </button>
+                {mediaPageSearch.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMediaPageSearch("");
+                      void loadMedia("");
+                    }}
+                    className="cursor-pointer border border-[#8c8f94] bg-white px-3 py-1.5 text-[13.5px] font-semibold text-[#1d2327] hover:bg-slate-50"
+                  >
+                    {t("Clear", "মুছুন")}
+                  </button>
+                )}
+              </form>
 
               {mediaLoading ? (
                 <div className="border border-[#c3c4c7] bg-white p-10 text-center text-[14px] text-[#50575e]">
@@ -2614,16 +3184,18 @@ export default function AdminDashboard() {
                             >
                               {t("Use", "ব্যবহার")}
                             </button>
-                            <button
-                              type="button"
-                              disabled={deletingFileId === file.fileId}
-                              onClick={() => void handleDeleteMedia(file)}
-                              className="cursor-pointer font-semibold text-brand-red hover:underline disabled:opacity-50"
-                            >
-                              {deletingFileId === file.fileId
-                                ? t("Deleting...", "মুছছে...")
-                                : t("Delete", "মুছুন")}
-                            </button>
+                            {!file.fileId.startsWith("article-") && (
+                              <button
+                                type="button"
+                                disabled={deletingFileId === file.fileId}
+                                onClick={() => void handleDeleteMedia(file)}
+                                className="cursor-pointer font-semibold text-brand-red hover:underline disabled:opacity-50"
+                              >
+                                {deletingFileId === file.fileId
+                                  ? t("Deleting...", "মুছছে...")
+                                  : t("Delete", "মুছুন")}
+                              </button>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -2640,7 +3212,7 @@ export default function AdminDashboard() {
       {mediaPickerOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
-          onClick={() => setMediaPickerOpen(false)}
+          onClick={closeMediaPicker}
         >
           <div
             className="flex max-h-[85vh] w-full max-w-[920px] flex-col border border-[#c3c4c7] bg-white shadow-xl"
@@ -2680,7 +3252,7 @@ export default function AdminDashboard() {
                 />
                 <button
                   type="button"
-                  onClick={() => setMediaPickerOpen(false)}
+                  onClick={closeMediaPicker}
                   className="cursor-pointer px-2 py-1 text-[18px] text-[#50575e] hover:text-brand-red"
                   aria-label={t("Close", "বন্ধ করুন")}
                 >
@@ -2689,21 +3261,95 @@ export default function AdminDashboard() {
               </div>
             </div>
 
+            {/* Modal Search Bar */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void searchModalMedia(modalMediaSearch);
+              }}
+              className="flex flex-wrap items-center gap-2 border-b border-[#c3c4c7] bg-[#f6f7f7] px-5 py-2.5"
+            >
+              <div className="relative min-w-[200px] flex-1">
+                <input
+                  type="search"
+                  value={modalMediaSearch}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setModalMediaSearch(next);
+                    if (!next.trim()) {
+                      setModalMediaResults(null);
+                    }
+                  }}
+                  placeholder={t(
+                    "Search image by name or news title...",
+                    "ছবির নাম বা সংবাদের শিরোনাম লিখে খুঁজুন..."
+                  )}
+                  className="w-full border border-[#8c8f94] bg-white px-3 py-1.5 pr-8 text-[14px] text-[#1d2327] outline-none focus:border-brand-green focus:ring-1 focus:ring-brand-green"
+                />
+                {modalMediaSearch && (
+                  <button
+                    type="button"
+                    aria-label={t("Clear search", "সার্চ মুছুন")}
+                    onClick={() => {
+                      setModalMediaSearch("");
+                      setModalMediaResults(null);
+                    }}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer text-[13px] font-bold text-slate-400 hover:text-brand-red"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+              <button
+                type="submit"
+                disabled={modalMediaSearching}
+                className="cursor-pointer border border-brand-green bg-brand-green px-4 py-1.5 text-[13.5px] font-bold text-white transition hover:bg-brand-green-deep disabled:opacity-60"
+              >
+                {modalMediaSearching
+                  ? t("Searching...", "খোঁজা হচ্ছে...")
+                  : t("Search", "খুঁজুন")}
+              </button>
+              <span className="text-[12.5px] font-medium text-[#50575e]">
+                {modalMediaSearching
+                  ? t("Searching...", "খোঁজা হচ্ছে...")
+                  : `${fmtNum(displayedModalMedia.length)} ${t("images", "টি ছবি")}`}
+              </span>
+            </form>
+
             <div className="flex-1 overflow-y-auto p-5">
               {mediaLoading ? (
                 <div className="py-12 text-center text-[14px] text-[#50575e]">
                   {t("Loading images...", "ছবি লোড হচ্ছে...")}
                 </div>
-              ) : mediaFiles.length === 0 ? (
-                <div className="py-12 text-center text-[14px] text-[#50575e]">
-                  {t(
-                    "No images in media library yet. Click the green button above to upload.",
-                    "মিডিয়া লাইব্রেরিতে এখনো কোনো ছবি নেই। উপরের সবুজ বাটনে ক্লিক করে আপলোড করুন।"
+              ) : displayedModalMedia.length === 0 ? (
+                <div className="space-y-3 py-12 text-center text-[14px] text-[#50575e]">
+                  <p>
+                    {modalMediaSearch.trim()
+                      ? t(
+                          `No images found matching "${modalMediaSearch.trim()}".`,
+                          `"${modalMediaSearch.trim()}" নামে কোনো ছবি পাওয়া যায়নি।`
+                        )
+                      : t(
+                          "No images in media library yet. Click the green button above to upload.",
+                          "মিডিয়া লাইব্রেরিতে এখনো কোনো ছবি নেই। উপরের সবুজ বাটনে ক্লিক করে আপলোড করুন।"
+                        )}
+                  </p>
+                  {modalMediaSearch.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setModalMediaSearch("");
+                        setModalMediaResults(null);
+                      }}
+                      className="cursor-pointer border border-[#8c8f94] bg-white px-3 py-1 text-[13px] font-semibold text-[#1d2327] hover:border-brand-green hover:text-brand-green"
+                    >
+                      {t("Clear search", "সার্চ মুছে সব ছবি দেখুন")}
+                    </button>
                   )}
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-                  {mediaFiles.map((file) => {
+                  {displayedModalMedia.map((file) => {
                     const selected =
                       mediaPickerMode === "featured" && form.image === file.url;
                     return (
@@ -2726,7 +3372,10 @@ export default function AdminDashboard() {
                             className="object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
                           />
                         </div>
-                        <div className="truncate px-2 py-1.5 text-[12px] font-medium text-[#1d2327]">
+                        <div
+                          className="truncate px-2 py-1.5 text-[12px] font-medium text-[#1d2327]"
+                          title={file.name}
+                        >
                           {file.name}
                         </div>
                       </button>

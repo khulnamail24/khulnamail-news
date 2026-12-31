@@ -35,15 +35,48 @@ interface ClassicRichEditorProps {
 }
 
 const TEXT_COLORS = [
+  // Row 1: Neutrals & Brand
   { label: "ডিফল্ট কালো", color: "#1d2327" },
+  { label: "খাঁটি কালো", color: "#000000" },
+  { label: "গাঢ় ধূসর", color: "#374151" },
+  { label: "ধূসর", color: "#6b7280" },
+  { label: "হালকা ধূসর", color: "#9ca3af" },
   { label: "খুলনা মেইল সবুজ", color: "#026b06" },
   { label: "খুলনা মেইল লাল", color: "#e60000" },
-  { label: "গাঢ় ধূসর", color: "#4b5563" },
-  { label: "নীল", color: "#1d4ed8" },
+  { label: "সাদা", color: "#ffffff" },
+
+  // Row 2: Reds, Pinks & Oranges
+  { label: "গাঢ় লাল", color: "#991b1b" },
+  { label: "উজ্জ্বল লাল", color: "#dc2626" },
+  { label: "হালকা লাল", color: "#ef4444" },
+  { label: "রোজ", color: "#be123c" },
+  { label: "গোলাপি", color: "#db2777" },
   { label: "কমলা", color: "#c2410c" },
+  { label: "উজ্জ্বল কমলা", color: "#ea580c" },
+  { label: "অ্যাম্বার", color: "#d97706" },
+
+  // Row 3: Yellows, Greens & Teals
+  { label: "সোনালি", color: "#b45309" },
+  { label: "হলুদ", color: "#ca8a04" },
+  { label: "জলপাই সবুজ", color: "#4d7c0f" },
+  { label: "সবুজ", color: "#15803d" },
+  { label: "উজ্জ্বল সবুজ", color: "#16a34a" },
+  { label: "এমেরাল্ড", color: "#047857" },
+  { label: "টিল", color: "#0f766e" },
+  { label: "সায়ান", color: "#0e7490" },
+
+  // Row 4: Blues, Purples & Browns
+  { label: "আকাশি নীল", color: "#0284c7" },
+  { label: "নীল", color: "#1d4ed8" },
+  { label: "গাঢ় নীল", color: "#1e3a8a" },
+  { label: "ইন্ডিগো", color: "#4338ca" },
   { label: "বেগুনি", color: "#6d28d9" },
-  { label: "সোনালি বাদামি", color: "#92400e" },
+  { label: "গাঢ় বেগুনি", color: "#7e22ce" },
+  { label: "ফুশিয়া", color: "#a21caf" },
+  { label: "বাদামি", color: "#78350f" },
 ] as const;
+
+const HEX_COLOR_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 const SPECIAL_CHARS = [
   "৳",
@@ -756,26 +789,106 @@ export default function ClassicRichEditor({
                 </button>
 
                 {colorMenuOpen && (
-                  <div className="absolute left-0 top-9 z-30 w-[190px] border border-[#8c8f94] bg-white p-2 shadow-lg">
-                    <p className="mb-1.5 text-[11.5px] font-bold text-[#50575e]">
-                      লেখার রঙ বাছুন
-                    </p>
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {TEXT_COLORS.map((item) => (
+                  <div className="absolute left-0 top-9 z-30 w-[268px] border border-[#8c8f94] bg-white p-2.5 shadow-xl">
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <p className="text-[12px] font-bold text-[#1d2327]">
+                        {t("Choose text color", "লেখার রঙ বাছুন")}
+                      </p>
+                      <button
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setActiveColor("#1d2327");
+                          ensureVisualModeAndExec("foreColor", "#1d2327");
+                          setColorMenuOpen(false);
+                        }}
+                        className="cursor-pointer text-[11px] font-semibold text-brand-red hover:underline"
+                      >
+                        {t("Default", "ডিফল্ট")}
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-8 gap-1">
+                      {TEXT_COLORS.map((item) => {
+                        const isActive =
+                          activeColor.toLowerCase() ===
+                          item.color.toLowerCase();
+                        return (
+                          <button
+                            key={item.color}
+                            type="button"
+                            title={`${item.label} (${item.color})`}
+                            aria-label={item.label}
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              setActiveColor(item.color);
+                              ensureVisualModeAndExec("foreColor", item.color);
+                              setColorMenuOpen(false);
+                            }}
+                            className={`h-6 w-full cursor-pointer border transition hover:scale-110 ${
+                              isActive
+                                ? "border-brand-green ring-1 ring-brand-green"
+                                : "border-slate-300"
+                            }`}
+                            style={{ backgroundColor: item.color }}
+                          />
+                        );
+                      })}
+                    </div>
+
+                    {/* Custom Color Picker + Hex Input */}
+                    <div className="mt-2.5 border-t border-slate-200 pt-2">
+                      <p className="mb-1 text-[11px] font-semibold text-[#50575e]">
+                        {t("Custom color", "নিজের মতো যেকোনো রঙ বাছুন")}
+                      </p>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="color"
+                          aria-label={t("Custom color picker", "কাস্টম কালার পিকার")}
+                          value={
+                            HEX_COLOR_RE.test(activeColor)
+                              ? activeColor.length === 4
+                                ? `#${activeColor[1]}${activeColor[1]}${activeColor[2]}${activeColor[2]}${activeColor[3]}${activeColor[3]}`
+                                : activeColor
+                              : "#1d2327"
+                          }
+                          onChange={(e) => {
+                            setActiveColor(e.target.value);
+                          }}
+                          className="h-7 w-9 shrink-0 cursor-pointer border border-[#c3c4c7] bg-white p-0.5"
+                        />
+                        <input
+                          type="text"
+                          value={activeColor}
+                          onChange={(e) => setActiveColor(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              const val = activeColor.trim();
+                              if (HEX_COLOR_RE.test(val)) {
+                                ensureVisualModeAndExec("foreColor", val);
+                                setColorMenuOpen(false);
+                              }
+                            }
+                          }}
+                          placeholder="#026b06"
+                          className="min-w-0 flex-1 border border-[#c3c4c7] px-2 py-1 font-mono text-[12px] text-[#1d2327] outline-none focus:border-brand-green"
+                        />
                         <button
-                          key={item.color}
                           type="button"
-                          title={item.label}
                           onMouseDown={(e) => {
                             e.preventDefault();
-                            setActiveColor(item.color);
-                            ensureVisualModeAndExec("foreColor", item.color);
-                            setColorMenuOpen(false);
+                            const val = activeColor.trim();
+                            if (HEX_COLOR_RE.test(val)) {
+                              ensureVisualModeAndExec("foreColor", val);
+                              setColorMenuOpen(false);
+                            }
                           }}
-                          className="h-7 w-full cursor-pointer border border-slate-300 transition hover:scale-105"
-                          style={{ backgroundColor: item.color }}
-                        />
-                      ))}
+                          className="cursor-pointer bg-brand-green px-2.5 py-1 text-[12px] font-bold text-white transition hover:bg-brand-green-deep"
+                        >
+                          {t("Apply", "বসান")}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}

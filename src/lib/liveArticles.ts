@@ -1,4 +1,5 @@
 import { io } from "next/cache";
+import { normalizeCategories } from "@/lib/adminConstants";
 import { connectToDatabase } from "@/lib/mongodb";
 import { Article } from "@/models/Article";
 
@@ -8,6 +9,7 @@ export interface LiveArticleSummary {
   title: string;
   summary: string;
   category: string;
+  categories: string[];
   categoryHref: string;
   district?: string;
   section: string;
@@ -43,6 +45,7 @@ export async function getLivePublishedArticles(
           ? doc.paragraphs[0]
           : doc.title,
       category: doc.category,
+      categories: normalizeCategories(doc.categories, doc.category),
       categoryHref: doc.categoryHref || "/#top",
       district: doc.district || undefined,
       section: doc.section || "general",

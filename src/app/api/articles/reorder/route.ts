@@ -115,7 +115,7 @@ export async function PATCH(request: Request) {
 
     await Article.updateMany(
       {
-        category,
+        $or: [{ category }, { categories: category }],
         categoryOrder: { $exists: true },
         ...(slugs.length > 0 ? { slug: { $nin: slugs } } : {}),
       },
@@ -127,7 +127,7 @@ export async function PATCH(request: Request) {
     if (slugs.length > 0) {
       const ops = slugs.map((slug, index) => ({
         updateOne: {
-          filter: { slug, category },
+          filter: { slug, $or: [{ category }, { categories: category }] },
           update: {
             $set: {
               categoryOrder: index + 1,

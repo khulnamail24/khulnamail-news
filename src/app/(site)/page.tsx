@@ -24,7 +24,10 @@ import {
   SOCIAL_MEDIA_NEWS,
   type CategoryNewsItem,
 } from "@/data/extraCategoriesNews";
-import { isTopNewsCategory } from "@/lib/adminConstants";
+import {
+  articleHasCategory,
+  articleHasTopNews,
+} from "@/lib/adminConstants";
 import { getLiveActiveAds, type LiveAdsBySlot } from "@/lib/liveAds";
 import {
   dedupeByHref,
@@ -59,7 +62,7 @@ function mergeCategory(
   staticItems: CategoryNewsItem[]
 ): CategoryNewsItem[] {
   const matched = sortByCategoryOrder(
-    liveArticles.filter((item) => item.category === category)
+    liveArticles.filter((item) => articleHasCategory(item, category))
   ).map((item) => ({
     id: item.id,
     title: item.title,
@@ -82,7 +85,7 @@ function HomeSections({
   const pinnedHome = liveArticles
     .filter(
       (item) =>
-        isTopNewsCategory(item.category) ||
+        articleHasTopNews(item) ||
         typeof item.homeOrder === "number" ||
         item.section === "lead" ||
         item.section === "featured"
@@ -112,7 +115,7 @@ function HomeSections({
     .slice(0, 9);
   const byCategory = (category: string) =>
     sortByCategoryOrder(
-      liveArticles.filter((item) => item.category === category)
+      liveArticles.filter((item) => articleHasCategory(item, category))
     );
 
   return (

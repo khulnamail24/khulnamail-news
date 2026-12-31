@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/adminAuth";
-import { isTopNewsCategory } from "@/lib/adminConstants";
+import { isTopNewsCategory, normalizeCategories } from "@/lib/adminConstants";
 import { deleteImageFromImageKit } from "@/lib/imagekit";
 import { connectToDatabase } from "@/lib/mongodb";
 import {
@@ -224,12 +224,41 @@ export async function PATCH(
       }
     }
 
+    if ("categories" in body && Array.isArray(body.categories)) {
+      const cleanedCategories = normalizeCategories(
+        body.categories as string[],
+        null
+      );
+      if (cleanedCategories.length === 0) {
+        return NextResponse.json(
+          { error: "কমপক্ষে একটি বিভাগ (category) নির্বাচন করুন।" },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+      $set.categories = cleanedCategories;
+      if (
+        typeof $set.category !== "string" ||
+        !cleanedCategories.includes($set.category)
+      ) {
+        $set.category =
+          cleanedCategories.find((c) => !isTopNewsCategory(c)) ??
+          cleanedCategories[0];
+      }
+    }
+
     const nextCategory =
       typeof $set.category === "string" ? $set.category : existing.category;
+    const nextCategories = normalizeCategories(
+      (Array.isArray($set.categories)
+        ? ($set.categories as string[])
+        : existing.categories) ?? [],
+      nextCategory
+    );
+    const hasTopNews = nextCategories.some((c) => isTopNewsCategory(c));
     let nextSection =
       typeof $set.section === "string" ? $set.section : existing.section;
     if (
-      isTopNewsCategory(nextCategory) &&
+      hasTopNews &&
       nextSection !== "lead" &&
       nextSection !== "featured"
     ) {
@@ -273,7 +302,7 @@ export async function PATCH(
       sectionChanged &&
       nextSection !== "lead" &&
       nextSection !== "featured" &&
-      !isTopNewsCategory(nextCategory) &&
+      !hasTopNews &&
       typeof $set.homeOrder !== "number"
     ) {
       $unset.homeOrder = 1;

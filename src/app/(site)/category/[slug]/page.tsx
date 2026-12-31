@@ -75,13 +75,14 @@ async function CategoryContent({
           isPublished: true,
           $or: [
             { category: { $in: ["Top News", "টপ নিউজ"] } },
+            { categories: { $in: ["Top News", "টপ নিউজ"] } },
             { section: { $in: ["lead", "featured"] } },
             { homeOrder: { $exists: true, $ne: null } },
           ],
         }
       : {
-          category: categoryName,
           isPublished: true,
+          $or: [{ category: categoryName }, { categories: categoryName }],
         };
 
     const docs = await Article.find(articleQuery)

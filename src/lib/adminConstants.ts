@@ -11,6 +11,57 @@ export function isTopNewsCategory(value?: string | null): boolean {
   return normalized === "top news" || normalized === "টপ নিউজ";
 }
 
+export function normalizeCategories(
+  categories?: string[] | null,
+  primaryCategory?: string | null
+): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  if (Array.isArray(categories)) {
+    for (const raw of categories) {
+      if (typeof raw !== "string") continue;
+      const trimmed = raw.trim();
+      if (!trimmed || seen.has(trimmed)) continue;
+      seen.add(trimmed);
+      result.push(trimmed);
+    }
+  }
+
+  if (typeof primaryCategory === "string" && primaryCategory.trim()) {
+    const primary = primaryCategory.trim();
+    if (!seen.has(primary)) {
+      result.push(primary);
+    }
+  }
+
+  return result;
+}
+
+export function articleHasCategory(
+  article: { category?: string; categories?: string[] },
+  targetCategory: string
+): boolean {
+  const target = targetCategory.trim();
+  if (!target) return false;
+  if (article.category?.trim() === target) return true;
+  return (
+    Array.isArray(article.categories) &&
+    article.categories.some((c) => typeof c === "string" && c.trim() === target)
+  );
+}
+
+export function articleHasTopNews(article: {
+  category?: string;
+  categories?: string[];
+}): boolean {
+  if (isTopNewsCategory(article.category)) return true;
+  return (
+    Array.isArray(article.categories) &&
+    article.categories.some((c) => isTopNewsCategory(c))
+  );
+}
+
 export const ADMIN_CATEGORIES: AdminCategoryOption[] = [
   { label: "Top News", href: "/#top" },
   { label: "বাংলাদেশ", href: "/#bangladesh" },

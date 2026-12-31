@@ -1,7 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/adminAuth";
-import { isTopNewsCategory } from "@/lib/adminConstants";
+import { isTopNewsCategory, normalizeCategories } from "@/lib/adminConstants";
 import { connectToDatabase } from "@/lib/mongodb";
 import {
   extractParagraphsFromHtml,
@@ -14,6 +14,7 @@ interface ArticleCreatePayload {
   secondaryTitle?: string | null;
   title?: string;
   category?: string;
+  categories?: string[];
   categoryHref?: string;
   district?: string | null;
   section?: string;
@@ -83,34 +84,42 @@ export async function GET(request: Request) {
       filter.isPublished = true;
     }
 
+    const andClauses: Record<string, unknown>[] = [];
+
     if (isTopNewsCategory(category)) {
-      const topFilter = {
+      andClauses.push({
         $or: [
           { category: { $in: ["Top News", "টপ নিউজ"] } },
+          { categories: { $in: ["Top News", "টপ নিউজ"] } },
           { section: { $in: ["lead", "featured"] } },
           { homeOrder: { $exists: true, $ne: null } },
         ],
-      };
-      if (filter.$or) {
-        filter.$and = [{ $or: filter.$or }, topFilter];
-        delete filter.$or;
-      } else {
-        Object.assign(filter, topFilter);
-      }
+      });
     } else if (category) {
-      filter.category = category;
+      andClauses.push({
+        $or: [{ category }, { categories: category }],
+      });
     }
     if (district) filter.district = district;
     if (section) filter.section = section;
     if (q) {
       const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       const regex = { $regex: escaped, $options: "i" };
-      filter.$or = [
-        { title: regex },
-        { category: regex },
-        { district: regex },
-        { tags: regex },
-      ];
+      andClauses.push({
+        $or: [
+          { title: regex },
+          { category: regex },
+          { categories: regex },
+          { district: regex },
+          { tags: regex },
+        ],
+      });
+    }
+
+    if (andClauses.length === 1) {
+      Object.assign(filter, andClauses[0]);
+    } else if (andClauses.length > 1) {
+      filter.$and = andClauses;
     }
 
     const query = Article.find(filter).sort({ createdAt: -1 }).limit(limit);
@@ -170,11 +179,12 @@ export async function POST(request: Request) {
     const body = (await request.json()) as ArticleCreatePayload;
 
     const title = typeof body.title === "string" ? body.title.trim() : "";
+    const categories = normalizeCategories(body.categories, body.category);
     const category =
-      typeof body.category === "string" ? body.category.trim() : "";
+      categories.find((c) => !isTopNewsCategory(c)) ?? categories[0] ?? "";
     const image = typeof body.image === "string" ? body.image.trim() : "";
 
-    if (!title || !category || !image) {
+    if (!title || categories.length === 0 || !image) {
       return NextResponse.json(
         { error: "শিরোনাম, বিভাগ এবং ফিচার্ড ইমেজ অবশ্যই দিতে হবে।" },
         { status: 400, headers: NO_STORE_HEADERS }
@@ -247,7 +257,7 @@ export async function POST(request: Request) {
           .filter(Boolean)
       : [category];
 
-    const isTopCat = isTopNewsCategory(category);
+    const isTopCat = categories.some((c) => isTopNewsCategory(c));
     let nextSection =
       typeof body.section === "string" && body.section.trim()
         ? body.section.trim()
@@ -294,6 +304,7 @@ export async function POST(request: Request) {
       secondaryTitle,
       title,
       category,
+      categories,
       categoryHref:
         typeof body.categoryHref === "string" && body.categoryHref.trim()
           ? body.categoryHref.trim()
@@ -322,7 +333,7 @@ export async function POST(request: Request) {
       paragraphs,
       contentHtml,
       quote,
-      tags: tags.length > 0 ? tags : [category],
+      tags: tags.length > 0 ? tags : categories,
       isPublished: willBePublished,
     });
 
