@@ -333,14 +333,13 @@ export default function Navbar() {
 
   return (
     <>
-      {/* Top White Masthead with Halftone Dotted World Map */}
+      {/* Top White Masthead with Full-Area Dot Pattern */}
       <header className="relative w-full border-b border-slate-200 bg-white transition-colors dark:border-slate-800 dark:bg-[#161a22]">
         <div
           className="pointer-events-none absolute inset-0 overflow-hidden"
           aria-hidden="true"
         >
-          <div className="absolute inset-0 bg-[url('/images/header-dot-map.svg')] bg-cover bg-center bg-no-repeat opacity-[0.42] dark:opacity-[0.22]" />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.68)_0%,rgba(255,255,255,0.18)_48%,rgba(255,255,255,0)_78%)] dark:bg-[radial-gradient(ellipse_at_center,rgba(22,26,34,0.72)_0%,rgba(22,26,34,0.18)_50%,rgba(22,26,34,0)_80%)]" />
+          <div className="absolute inset-0 bg-[radial-gradient(#149184_1.35px,transparent_1.35px)] [background-size:9px_9px] opacity-[0.38] dark:bg-[radial-gradient(#2dd4bf_1.35px,transparent_1.35px)] dark:opacity-[0.22]" />
         </div>
 
         <div className="relative z-10 mx-auto max-w-[1440px] px-4 py-3 sm:px-6 lg:px-8 lg:py-5">
@@ -400,14 +399,18 @@ export default function Navbar() {
                 </form>
               </div>
 
-              <div className="min-h-[22px] pl-[56px] text-[15px] font-medium text-slate-600 dark:text-slate-400">
+              <div className="ml-[56px] min-h-[22px] bg-white/95 px-1.5 text-[15px] font-medium text-slate-600 shadow-[0_0_16px_8px_#ffffff] dark:bg-[#161a22]/95 dark:text-slate-400 dark:shadow-[0_0_16px_8px_#161a22]">
                 {bengaliDate || "\u00A0"}
               </div>
             </div>
 
             {/* Center: HD Logo */}
             <div className="flex items-center justify-center px-4">
-              <Link href="/" aria-label="খুলনা মেইল হোম" className="inline-flex items-center">
+              <Link
+                href="/"
+                aria-label="খুলনা মেইল হোম"
+                className="inline-flex items-center bg-white/95 px-2 py-1 shadow-[0_0_16px_8px_#ffffff] dark:bg-[#161a22]/95 dark:shadow-[0_0_16px_8px_#161a22]"
+              >
                 <Image
                   src="/logo.png"
                   alt="খুলনা মেইল"
@@ -468,7 +471,11 @@ export default function Navbar() {
                 </svg>
               </button>
 
-              <Link href="/" aria-label="খুলনা মেইল হোম" className="flex items-center justify-center">
+              <Link
+                href="/"
+                aria-label="খুলনা মেইল হোম"
+                className="flex items-center justify-center bg-white/95 px-1.5 py-0.5 shadow-[0_0_16px_8px_#ffffff] dark:bg-[#161a22]/95 dark:shadow-[0_0_16px_8px_#161a22]"
+              >
                 <Image
                   src="/logo.png"
                   alt="খুলনা মেইল"
