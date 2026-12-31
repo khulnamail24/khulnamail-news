@@ -270,3 +270,53 @@ body {
     animation: none;
   }
 }
+
+/* Happy New Year 2027 full-screen celebration overlay */
+@keyframes km-ny-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.72) translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.km-ny-pop {
+  animation: km-ny-pop 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.km-ny-glow {
+  text-shadow:
+    0 0 18px rgba(255, 196, 0, 0.72),
+    0 0 42px rgba(255, 145, 0, 0.55);
+}
+
+@keyframes km-ny-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.km-ny-progress {
+  transform-origin: left center;
+  animation: km-ny-progress 12s linear forwards;
+}
+
+@keyframes km-ny-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.km-ny-float {
+  animation: km-ny-float 3.2s ease-in-out infinite;
+}

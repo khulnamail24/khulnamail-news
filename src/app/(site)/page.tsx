@@ -9,6 +9,7 @@ import IslamicLifeSection from "@/components/IslamicLifeSection";
 import KhulnaRegionSection from "@/components/KhulnaRegionSection";
 import LeadSection from "@/components/LeadSection";
 import LifestyleSection from "@/components/LifestyleSection";
+import NewYearCelebration from "@/components/NewYearCelebration";
 import NewsGridSection from "@/components/NewsGridSection";
 import PhotoGallerySection from "@/components/PhotoGallerySection";
 import PoliticsOpinionSection from "@/components/PoliticsOpinionSection";
@@ -38,6 +39,7 @@ import {
   getLiveMediaPosts,
   type LiveMediaPostsResult,
 } from "@/lib/liveMediaPosts";
+import { getNewYear2027Enabled } from "@/lib/siteSettings";
 
 const EMPTY_MEDIA: LiveMediaPostsResult = {
   shorts: [],
@@ -77,10 +79,12 @@ function HomeSections({
   liveArticles,
   liveAds,
   liveMedia,
+  celebrationEnabled = false,
 }: {
   liveArticles: LiveArticleSummary[];
   liveAds: LiveAdsBySlot;
   liveMedia: LiveMediaPostsResult;
+  celebrationEnabled?: boolean;
 }) {
   const pinnedHome = liveArticles
     .filter(
@@ -120,6 +124,7 @@ function HomeSections({
 
   return (
     <main className="flex-1">
+      {celebrationEnabled && <NewYearCelebration enabled />}
       {liveAds["home-top-banner"] && liveAds["home-top-banner"].length > 0 && (
         <div className="mx-auto w-full max-w-[1440px] px-4 pt-4 sm:px-6 lg:px-8">
           <AdBannerSlot ads={liveAds["home-top-banner"]} hideWhenEmpty />
@@ -199,16 +204,19 @@ function HomeSections({
 }
 
 async function LiveHomeSections() {
-  const [liveArticles, liveAds, liveMedia] = await Promise.all([
-    getLivePublishedArticles(200),
-    getLiveActiveAds(),
-    getLiveMediaPosts(),
-  ]);
+  const [liveArticles, liveAds, liveMedia, celebrationEnabled] =
+    await Promise.all([
+      getLivePublishedArticles(200),
+      getLiveActiveAds(),
+      getLiveMediaPosts(),
+      getNewYear2027Enabled(),
+    ]);
   return (
     <HomeSections
       liveArticles={liveArticles}
       liveAds={liveAds}
       liveMedia={liveMedia}
+      celebrationEnabled={celebrationEnabled}
     />
   );
 }

@@ -19,6 +19,7 @@ import {
 } from "@/components/admin/AdminLangContext";
 import AdsManagerPanel from "@/components/admin/AdsManagerPanel";
 import CategoriesNavPanel from "@/components/admin/CategoriesNavPanel";
+import CelebrationSettingCard from "@/components/admin/CelebrationSettingCard";
 import ClassicRichEditor, {
   type InlineMediaAsset,
 } from "@/components/admin/ClassicRichEditor";
@@ -1602,6 +1603,12 @@ export default function AdminDashboard() {
                   {t("+ Add New Post", "+ নতুন সংবাদ লিখুন")}
                 </button>
               </div>
+
+              {/* Happy New Year 2027 Celebration Toggle */}
+              <CelebrationSettingCard
+                onNotice={showNotice}
+                onUnauthorized={() => router.replace("/admin/login")}
+              />
 
               {/* Stats Grid */}
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
