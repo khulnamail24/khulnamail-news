@@ -15,10 +15,21 @@ export default function CategoryTrioSection({
 }: {
   columns: [CategoryColumnConfig, CategoryColumnConfig, CategoryColumnConfig];
 }) {
+  const visibleColumns = columns.filter((col) => col.items.length > 0);
+  if (visibleColumns.length === 0) return null;
+
   return (
     <section className="mx-auto w-full max-w-[1440px] px-4 pb-12 sm:px-6 lg:px-8">
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3 lg:gap-7">
-        {columns.map((column) => {
+      <div
+        className={`grid grid-cols-1 gap-8 lg:gap-7 ${
+          visibleColumns.length === 1
+            ? "lg:grid-cols-1"
+            : visibleColumns.length === 2
+              ? "lg:grid-cols-2"
+              : "lg:grid-cols-3"
+        }`}
+      >
+        {visibleColumns.map((column) => {
           const lead = column.items[0];
           const rest = column.items.slice(1, 4);
 

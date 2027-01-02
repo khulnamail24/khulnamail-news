@@ -3,11 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import {
-  FEATURED_VIDEOS,
-  MORE_VIDEOS,
-  VideoNewsItem,
-} from "@/data/videoNews";
+import type { VideoNewsItem } from "@/data/videoNews";
 
 function YouTubePlayButton({ large = false }: { large?: boolean }) {
   return (
@@ -130,9 +126,9 @@ export default function VideoSection({
 
   const liveFeatured = liveVideos.filter((v) => v.isFeatured !== false);
   const liveMore = liveVideos.filter((v) => v.isFeatured === false);
-  const featuredVideos = [...liveFeatured, ...FEATURED_VIDEOS].slice(0, 2);
-  const overflowFeatured = [...liveFeatured, ...FEATURED_VIDEOS].slice(2);
-  const moreVideos = [...liveMore, ...overflowFeatured, ...MORE_VIDEOS].slice(0, 4);
+  const featuredVideos = liveFeatured.slice(0, 2);
+  const overflowFeatured = liveFeatured.slice(2);
+  const moreVideos = [...liveMore, ...overflowFeatured].slice(0, 4);
 
   useEffect(() => {
     if (!activeVideo) return;
@@ -152,6 +148,8 @@ export default function VideoSection({
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [activeVideo]);
+
+  if (featuredVideos.length === 0 && moreVideos.length === 0) return null;
 
   return (
     <section

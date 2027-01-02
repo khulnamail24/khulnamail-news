@@ -32,6 +32,7 @@ export async function getLivePublishedArticles(
     await connectToDatabase();
 
     const docs = await Article.find({ isPublished: true })
+      .select("-contentHtml")
       .sort({ createdAt: -1 })
       .limit(limit)
       .lean();

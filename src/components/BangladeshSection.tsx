@@ -1,7 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import SectionHeader from "@/components/SectionHeader";
-import { BANGLADESH_NEWS } from "@/data/extraCategoriesNews";
 import { dedupeByHref, type LiveArticleSummary } from "@/lib/liveArticles";
 
 export default function BangladeshSection({
@@ -9,16 +8,17 @@ export default function BangladeshSection({
 }: {
   liveItems?: LiveArticleSummary[];
 } = {}) {
-  const items = dedupeByHref([
-    ...liveItems.map((item) => ({
+  const items = dedupeByHref(
+    liveItems.map((item) => ({
       id: item.id,
       title: item.title,
       image: item.image,
       imageAlt: item.imageAlt,
       href: item.href,
-    })),
-    ...BANGLADESH_NEWS,
-  ]).slice(0, BANGLADESH_NEWS.length);
+    }))
+  ).slice(0, 8);
+
+  if (items.length === 0) return null;
 
   return (
     <section

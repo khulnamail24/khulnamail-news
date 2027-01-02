@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import SectionHeader from "@/components/SectionHeader";
-import { SHORTS_ITEMS, ShortVideoItem } from "@/data/shortsNews";
+import type { ShortVideoItem } from "@/data/shortsNews";
 
 function ShortsPlayIcon({ className = "h-12 w-12" }: { className?: string }) {
   return (
@@ -36,11 +36,9 @@ export default function ShortsSection({
   const [isPaused, setIsPaused] = useState(false);
 
   const allShorts = useMemo(() => {
-    const combined =
-      liveShorts.length > 0 ? [...liveShorts, ...SHORTS_ITEMS] : SHORTS_ITEMS;
     const seen = new Set<string>();
     const unique: ShortVideoItem[] = [];
-    for (const item of combined) {
+    for (const item of liveShorts) {
       if (seen.has(item.id)) continue;
       seen.add(item.id);
       unique.push(item);
@@ -145,6 +143,8 @@ export default function ShortsSection({
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [activeShort]);
+
+  if (allShorts.length === 0) return null;
 
   return (
     <section

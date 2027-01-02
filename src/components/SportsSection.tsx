@@ -1,12 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import SectionHeader from "@/components/SectionHeader";
-import {
-  SPORTS_BOTTOM_STORIES,
-  SPORTS_GRID_STORIES,
-  SPORTS_LEAD_STORY,
-  SportsNewsItem,
-} from "@/data/sportsNews";
+import type { SportsNewsItem } from "@/data/sportsNews";
 import { dedupeByHref, type LiveArticleSummary } from "@/lib/liveArticles";
 
 function SportsCard({
@@ -51,18 +46,16 @@ export default function SportsSection({
 }: {
   liveItems?: LiveArticleSummary[];
 } = {}) {
-  const allSports: SportsNewsItem[] = dedupeByHref([
-    ...liveItems.map((item) => ({
+  const allSports: SportsNewsItem[] = dedupeByHref(
+    liveItems.map((item) => ({
       id: item.id,
       title: item.title,
       image: item.image,
       imageAlt: item.imageAlt,
       href: item.href,
-    })),
-    SPORTS_LEAD_STORY,
-    ...SPORTS_GRID_STORIES,
-    ...SPORTS_BOTTOM_STORIES,
-  ]);
+    }))
+  );
+  if (allSports.length === 0) return null;
   const leadStory = allSports[0];
   const gridStories = allSports.slice(1, 5);
   const bottomStories = allSports.slice(5, 10);

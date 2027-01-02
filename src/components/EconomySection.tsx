@@ -1,11 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import SectionHeader from "@/components/SectionHeader";
-import {
-  ECONOMY_GRID_STORIES,
-  ECONOMY_LEAD_STORY,
-  EconomyNewsItem,
-} from "@/data/economyNews";
+import type { EconomyNewsItem } from "@/data/economyNews";
 import { dedupeByHref, type LiveArticleSummary } from "@/lib/liveArticles";
 
 function EconomyCard({ item }: { item: EconomyNewsItem }) {
@@ -34,8 +30,8 @@ export default function EconomySection({
 }: {
   liveItems?: LiveArticleSummary[];
 } = {}) {
-  const allEconomy: EconomyNewsItem[] = dedupeByHref([
-    ...liveItems.map((item) => ({
+  const allEconomy: EconomyNewsItem[] = dedupeByHref(
+    liveItems.map((item) => ({
       id: item.id,
       title: item.title,
       summary: item.summary,
@@ -43,10 +39,9 @@ export default function EconomySection({
       imageAlt: item.imageAlt,
       timeAgo: "সদ্য প্রকাশিত",
       href: item.href,
-    })),
-    ECONOMY_LEAD_STORY,
-    ...ECONOMY_GRID_STORIES,
-  ]);
+    }))
+  );
+  if (allEconomy.length === 0) return null;
   const leadStory = allEconomy[0];
   const topPair = allEconomy.slice(1, 3);
   const bottomPair = allEconomy.slice(3, 5);

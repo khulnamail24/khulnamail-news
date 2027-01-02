@@ -17,12 +17,6 @@ import ShortsSection from "@/components/ShortsSection";
 import SportsSection from "@/components/SportsSection";
 import VideoSection from "@/components/VideoSection";
 import {
-  CHITRA_BICHITRA_NEWS,
-  EDUCATION_NEWS,
-  HEALTH_NEWS,
-  IT_NEWS,
-  LITERATURE_NEWS,
-  SOCIAL_MEDIA_NEWS,
   type CategoryNewsItem,
 } from "@/data/extraCategoriesNews";
 import {
@@ -41,12 +35,6 @@ import {
 } from "@/lib/liveMediaPosts";
 import { getNewYear2027Enabled } from "@/lib/siteSettings";
 
-const EMPTY_MEDIA: LiveMediaPostsResult = {
-  shorts: [],
-  photos: [],
-  videos: [],
-};
-
 function sortByCategoryOrder(items: LiveArticleSummary[]): LiveArticleSummary[] {
   return [...items].sort((a, b) => {
     const aHas = typeof a.categoryOrder === "number";
@@ -60,8 +48,7 @@ function sortByCategoryOrder(items: LiveArticleSummary[]): LiveArticleSummary[] 
 
 function mergeCategory(
   liveArticles: LiveArticleSummary[],
-  category: string,
-  staticItems: CategoryNewsItem[]
+  category: string
 ): CategoryNewsItem[] {
   const matched = sortByCategoryOrder(
     liveArticles.filter((item) => articleHasCategory(item, category))
@@ -72,7 +59,7 @@ function mergeCategory(
     imageAlt: item.imageAlt,
     href: item.href,
   }));
-  return dedupeByHref([...matched, ...staticItems]);
+  return dedupeByHref(matched);
 }
 
 function HomeSections({
@@ -113,8 +100,12 @@ function HomeSections({
   const leadOverride =
     pinnedHome.find(
       (item) => item.section === "lead" || item.homeOrder === 1
-    ) ?? pinnedHome[0];
-  const liveFeatured = pinnedHome
+    ) ??
+    pinnedHome[0] ??
+    liveArticles[0];
+  const liveFeatured = (
+    pinnedHome.length > 1 ? pinnedHome : liveArticles
+  )
     .filter((item) => item.slug !== leadOverride?.slug)
     .slice(0, 9);
   const byCategory = (category: string) =>
@@ -149,19 +140,19 @@ function HomeSections({
             id: "education",
             title: "শিক্ষা",
             href: "/#education",
-            items: mergeCategory(liveArticles, "শিক্ষা", EDUCATION_NEWS),
+            items: mergeCategory(liveArticles, "শিক্ষা"),
           },
           {
             id: "health",
             title: "স্বাস্থ্য",
             href: "/#health",
-            items: mergeCategory(liveArticles, "স্বাস্থ্য", HEALTH_NEWS),
+            items: mergeCategory(liveArticles, "স্বাস্থ্য"),
           },
           {
             id: "it",
             title: "আইটি",
             href: "/#it",
-            items: mergeCategory(liveArticles, "আইটি", IT_NEWS),
+            items: mergeCategory(liveArticles, "আইটি"),
           },
         ]}
       />
@@ -173,27 +164,19 @@ function HomeSections({
             id: "literature",
             title: "সাহিত্য",
             href: "/#literature",
-            items: mergeCategory(liveArticles, "সাহিত্য", LITERATURE_NEWS),
+            items: mergeCategory(liveArticles, "সাহিত্য"),
           },
           {
             id: "chitra-bichitra",
             title: "চিত্র বিচিত্র",
             href: "/#chitra-bichitra",
-            items: mergeCategory(
-              liveArticles,
-              "চিত্র বিচিত্র",
-              CHITRA_BICHITRA_NEWS
-            ),
+            items: mergeCategory(liveArticles, "চিত্র বিচিত্র"),
           },
           {
             id: "social-media",
             title: "সোশ্যাল মিডিয়া",
             href: "/#social-media",
-            items: mergeCategory(
-              liveArticles,
-              "সোশ্যাল মিডিয়া",
-              SOCIAL_MEDIA_NEWS
-            ),
+            items: mergeCategory(liveArticles, "সোশ্যাল মিডিয়া"),
           },
         ]}
       />
@@ -223,11 +206,7 @@ async function LiveHomeSections() {
 
 export default function Home() {
   return (
-    <Suspense
-      fallback={
-        <HomeSections liveArticles={[]} liveAds={{}} liveMedia={EMPTY_MEDIA} />
-      }
-    >
+    <Suspense fallback={null}>
       <LiveHomeSections />
     </Suspense>
   );

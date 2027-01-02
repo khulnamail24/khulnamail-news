@@ -6,9 +6,8 @@ import { useState } from "react";
 import SectionHeader from "@/components/SectionHeader";
 import {
   KHULNA_DISTRICTS,
-  KHULNA_REGION_NEWS,
-  KhulnaDistrict,
-  KhulnaNewsItem,
+  type KhulnaDistrict,
+  type KhulnaNewsItem,
 } from "@/data/khulnaRegionNews";
 import { dedupeByHref } from "@/lib/articleDedupe";
 import type { LiveArticleSummary } from "@/lib/liveArticles";
@@ -60,7 +59,8 @@ export default function KhulnaRegionSection({
     href: item.href,
   }));
 
-  const allItems = dedupeByHref([...mappedLive, ...KHULNA_REGION_NEWS]);
+  const allItems = dedupeByHref(mappedLive);
+  if (allItems.length === 0) return null;
   const isAllView = selectedDistrict === "সব জেলা";
   const featuredItem = allItems[0];
   const gridItems = allItems.slice(1, 5);

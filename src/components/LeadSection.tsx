@@ -3,7 +3,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { LATEST_NEWS, LEAD_STORY, MOST_READ_NEWS } from "@/data/leadNews";
 import { dedupeByHref } from "@/lib/articleDedupe";
 import type { LiveArticleSummary } from "@/lib/liveArticles";
 
@@ -17,21 +16,30 @@ export default function LeadSection({
   liveLatest?: LiveArticleSummary[];
 } = {}) {
   const [activeTab, setActiveTab] = useState<TabKey>("latest");
-  const heroStory = leadOverride ?? LEAD_STORY;
-  const mergedLatest =
-    liveLatest.length > 0
-      ? dedupeByHref([
-          ...liveLatest.map((item) => ({
-            id: item.id,
-            title: item.title,
-            image: item.image,
-            imageAlt: item.imageAlt,
-            href: item.href,
-          })),
-          ...LATEST_NEWS,
-        ]).slice(0, LATEST_NEWS.length)
-      : LATEST_NEWS;
-  const activeItems = activeTab === "latest" ? mergedLatest : MOST_READ_NEWS;
+  const heroStory = leadOverride ?? liveLatest[0];
+  const mergedLatest = dedupeByHref(
+    liveLatest.map((item) => ({
+      id: item.id,
+      title: item.title,
+      image: item.image,
+      imageAlt: item.imageAlt,
+      href: item.href,
+    }))
+  ).slice(0, 12);
+  const popularItems = dedupeByHref(
+    [...liveLatest].reverse().map((item) => ({
+      id: item.id,
+      title: item.title,
+      image: item.image,
+      imageAlt: item.imageAlt,
+      href: item.href,
+    }))
+  ).slice(0, 12);
+  const activeItems = activeTab === "latest" ? mergedLatest : popularItems;
+
+  if (!heroStory) {
+    return null;
+  }
 
   return (
     <section

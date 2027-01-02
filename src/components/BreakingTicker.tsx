@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { LATEST_NEWS } from "@/data/leadNews";
 import { dedupeByHref } from "@/lib/articleDedupe";
 import { getLivePublishedArticles } from "@/lib/liveArticles";
 import { getLiveBreakingHeadlines } from "@/lib/liveHeadlines";
@@ -10,13 +9,6 @@ export interface TickerHeadline {
   title: string;
   href?: string;
 }
-
-const STATIC_TICKER_ITEMS: Array<{ id: string; title: string; href: string }> =
-  LATEST_NEWS.slice(0, 12).map((item) => ({
-    id: item.id,
-    title: item.title,
-    href: item.href,
-  }));
 
 function TickerSequence({
   items,
@@ -110,16 +102,13 @@ async function LiveBreakingTicker() {
     title: article.title,
     href: article.href,
   }));
-  const merged = dedupeByHref([...liveItems, ...STATIC_TICKER_ITEMS]).slice(
-    0,
-    15
-  );
+  const merged = dedupeByHref(liveItems).slice(0, 15);
   return <BreakingTickerBar items={merged} />;
 }
 
 export default function BreakingTicker() {
   return (
-    <Suspense fallback={<BreakingTickerBar items={STATIC_TICKER_ITEMS} />}>
+    <Suspense fallback={null}>
       <LiveBreakingTicker />
     </Suspense>
   );

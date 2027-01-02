@@ -1,11 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import SidebarWidgetArea from "@/components/SidebarWidgetArea";
-import {
-  CENTER_COLUMN_NEWS,
-  GridNewsItem,
-  LEFT_COLUMN_NEWS,
-} from "@/data/featuredGridNews";
+import type { GridNewsItem } from "@/data/featuredGridNews";
 import type { LiveAdsBySlot } from "@/lib/liveAds";
 import { dedupeByHref, type LiveArticleSummary } from "@/lib/liveArticles";
 
@@ -58,17 +54,15 @@ export default function NewsGridSection({
   liveFeatured?: LiveArticleSummary[];
   liveAds?: LiveAdsBySlot;
 } = {}) {
-  const combined: GridNewsItem[] = dedupeByHref([
-    ...liveFeatured.map((item) => ({
+  const combined: GridNewsItem[] = dedupeByHref(
+    liveFeatured.map((item) => ({
       id: item.id,
       title: item.title,
       image: item.image,
       imageAlt: item.imageAlt,
       href: item.href,
-    })),
-    ...LEFT_COLUMN_NEWS,
-    ...CENTER_COLUMN_NEWS,
-  ]);
+    }))
+  );
   const leftItems = combined.slice(0, 3);
   const centerItems = combined.slice(3, 9);
 

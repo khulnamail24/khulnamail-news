@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { PHOTO_GALLERY_ALBUMS, type GalleryAlbum } from "@/data/photoGallery";
+import type { GalleryAlbum } from "@/data/photoGallery";
 
 function GalleryStackIcon({ className = "h-5 w-5" }: { className?: string }) {
   return (
@@ -33,14 +33,13 @@ export default function PhotoGallerySection({
   const [activePhotoIndex, setActivePhotoIndex] = useState<number>(0);
   const [shareCopied, setShareCopied] = useState<boolean>(false);
 
-  const allAlbums =
-    liveAlbums.length > 0
-      ? [...liveAlbums, ...PHOTO_GALLERY_ALBUMS]
-      : PHOTO_GALLERY_ALBUMS;
+  const allAlbums = liveAlbums;
   const safeAlbumIndex =
-    activeAlbumIndex < allAlbums.length ? activeAlbumIndex : 0;
+    allAlbums.length > 0 && activeAlbumIndex < allAlbums.length
+      ? activeAlbumIndex
+      : 0;
   const activeAlbum = allAlbums[safeAlbumIndex];
-  const activePhoto = activeAlbum.photos[activePhotoIndex] ?? activeAlbum.photos[0];
+  const activePhoto = activeAlbum?.photos[activePhotoIndex] ?? activeAlbum?.photos[0];
 
   useEffect(() => {
     if (!shareCopied) return;
@@ -80,6 +79,8 @@ export default function PhotoGallerySection({
       setShareCopied(true);
     }
   }
+
+  if (!activeAlbum || !activePhoto) return null;
 
   return (
     <section

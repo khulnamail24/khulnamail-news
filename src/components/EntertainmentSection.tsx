@@ -1,7 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import SectionHeader from "@/components/SectionHeader";
-import { ENTERTAINMENT_NEWS } from "@/data/extraCategoriesNews";
 import { dedupeByHref, type LiveArticleSummary } from "@/lib/liveArticles";
 
 export default function EntertainmentSection({
@@ -9,16 +8,16 @@ export default function EntertainmentSection({
 }: {
   liveItems?: LiveArticleSummary[];
 } = {}) {
-  const allItems = dedupeByHref([
-    ...liveItems.map((item) => ({
+  const allItems = dedupeByHref(
+    liveItems.map((item) => ({
       id: item.id,
       title: item.title,
       image: item.image,
       imageAlt: item.imageAlt,
       href: item.href,
-    })),
-    ...ENTERTAINMENT_NEWS,
-  ]);
+    }))
+  );
+  if (allItems.length === 0) return null;
   const lead = allItems[0];
   const gridItems = allItems.slice(1, 5);
 

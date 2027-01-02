@@ -1,12 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import SectionHeader from "@/components/SectionHeader";
-import {
-  ISLAMIC_BOTTOM_STORIES,
-  ISLAMIC_LEAD_STORY,
-  ISLAMIC_TOP_STORIES,
-  IslamicNewsItem,
-} from "@/data/islamicLifeNews";
+import type { IslamicNewsItem } from "@/data/islamicLifeNews";
 import { dedupeByHref, type LiveArticleSummary } from "@/lib/liveArticles";
 
 function IslamicCard({ item }: { item: IslamicNewsItem }) {
@@ -35,8 +30,8 @@ export default function IslamicLifeSection({
 }: {
   liveItems?: LiveArticleSummary[];
 } = {}) {
-  const allIslamic: IslamicNewsItem[] = dedupeByHref([
-    ...liveItems.map((item) => ({
+  const allIslamic: IslamicNewsItem[] = dedupeByHref(
+    liveItems.map((item) => ({
       id: item.id,
       title: item.title,
       summary: item.summary,
@@ -44,11 +39,9 @@ export default function IslamicLifeSection({
       imageAlt: item.imageAlt,
       timeAgo: "সদ্য প্রকাশিত",
       href: item.href,
-    })),
-    ISLAMIC_LEAD_STORY,
-    ...ISLAMIC_TOP_STORIES,
-    ...ISLAMIC_BOTTOM_STORIES,
-  ]);
+    }))
+  );
+  if (allIslamic.length === 0) return null;
   const leadStory = allIslamic[0];
   const rightStories = allIslamic.slice(1, 5);
 

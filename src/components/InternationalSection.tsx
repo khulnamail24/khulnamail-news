@@ -1,12 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import SectionHeader from "@/components/SectionHeader";
-import {
-  INTERNATIONAL_BOTTOM_STORIES,
-  INTERNATIONAL_LEAD_STORY,
-  INTERNATIONAL_SIDE_STORIES,
-  InternationalNewsItem,
-} from "@/data/internationalNews";
+import type { InternationalNewsItem } from "@/data/internationalNews";
 import { dedupeByHref, type LiveArticleSummary } from "@/lib/liveArticles";
 
 function SideHorizontalCard({ item }: { item: InternationalNewsItem }) {
@@ -56,8 +51,8 @@ export default function InternationalSection({
 }: {
   liveItems?: LiveArticleSummary[];
 } = {}) {
-  const allInternational: InternationalNewsItem[] = dedupeByHref([
-    ...liveItems.map((item) => ({
+  const allInternational: InternationalNewsItem[] = dedupeByHref(
+    liveItems.map((item) => ({
       id: item.id,
       title: item.title,
       summary: item.summary,
@@ -65,11 +60,9 @@ export default function InternationalSection({
       imageAlt: item.imageAlt,
       timeAgo: "সদ্য প্রকাশিত",
       href: item.href,
-    })),
-    INTERNATIONAL_LEAD_STORY,
-    ...INTERNATIONAL_SIDE_STORIES,
-    ...INTERNATIONAL_BOTTOM_STORIES,
-  ]);
+    }))
+  );
+  if (allInternational.length === 0) return null;
   const leadStory = allInternational[0];
   const sideStories = allInternational.slice(1, 4);
   const bottomStories = allInternational.slice(4, 7);

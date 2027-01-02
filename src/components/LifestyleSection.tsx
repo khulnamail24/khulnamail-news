@@ -2,11 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import AdBannerSlot from "@/components/AdBannerSlot";
 import SectionHeader from "@/components/SectionHeader";
-import {
-  LIFESTYLE_GRID_STORIES,
-  LIFESTYLE_LEAD_STORY,
-  LifestyleNewsItem,
-} from "@/data/lifestyleNews";
+import type { LifestyleNewsItem } from "@/data/lifestyleNews";
 import type { LiveAdsBySlot } from "@/lib/liveAds";
 import { dedupeByHref, type LiveArticleSummary } from "@/lib/liveArticles";
 
@@ -38,17 +34,16 @@ export default function LifestyleSection({
   liveItems?: LiveArticleSummary[];
   liveAds?: LiveAdsBySlot;
 } = {}) {
-  const allLifestyle: LifestyleNewsItem[] = dedupeByHref([
-    ...liveItems.map((item) => ({
+  const allLifestyle: LifestyleNewsItem[] = dedupeByHref(
+    liveItems.map((item) => ({
       id: item.id,
       title: item.title,
       image: item.image,
       imageAlt: item.imageAlt,
       href: item.href,
-    })),
-    LIFESTYLE_LEAD_STORY,
-    ...LIFESTYLE_GRID_STORIES,
-  ]);
+    }))
+  );
+  if (allLifestyle.length === 0) return null;
   const leadStory = allLifestyle[0];
   const topRow = allLifestyle.slice(1, 3);
   const bottomRow = allLifestyle.slice(3, 5);
