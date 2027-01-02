@@ -147,6 +147,7 @@ interface EditorFormState {
 
 const LAST_REPORTER_KEY = "khulnamail-last-reporter";
 const SAVED_REPORTERS_KEY = "khulnamail-saved-reporters";
+const SAVED_CAPTIONS_KEY = "khulnamail-saved-captions";
 const UNSAVED_DRAFT_KEY = "khulnamail-unsaved-draft";
 const EDITOR_LAYOUT_KEY = "khulnamail-editor-metabox-layout";
 
@@ -243,15 +244,6 @@ function writeEditorLayout(layout: EditorLayoutState): void {
   }
 }
 
-function readLastReporter(): string {
-  if (typeof window === "undefined") return "";
-  try {
-    return window.localStorage.getItem(LAST_REPORTER_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-
 function writeLastReporter(value: string): void {
   if (typeof window === "undefined") return;
   try {
@@ -292,9 +284,36 @@ function addSavedReporterHistory(value: string): string[] {
   return next;
 }
 
-const DEFAULT_REGULAR_CATEGORY =
-  ADMIN_CATEGORIES.find((c) => !isTopNewsCategory(c.label)) ??
-  ADMIN_CATEGORIES[0];
+function readSavedCaptionHistory(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(SAVED_CAPTIONS_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is string => typeof item === "string")
+      .map((item) => item.trim())
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+function addSavedCaptionHistory(value: string): string[] {
+  const trimmed = value.trim();
+  const current = readSavedCaptionHistory();
+  if (!trimmed) return current;
+  const next = [trimmed, ...current.filter((item) => item !== trimmed)].slice(0, 25);
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(SAVED_CAPTIONS_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  return next;
+}
 
 const EMPTY_FORM: EditorFormState = {
   originalSlug: null,
@@ -306,14 +325,14 @@ const EMPTY_FORM: EditorFormState = {
   contentHtml: "",
   quote: "",
   reporter: "",
-  category: DEFAULT_REGULAR_CATEGORY.label,
-  categories: [DEFAULT_REGULAR_CATEGORY.label],
-  categoryHref: DEFAULT_REGULAR_CATEGORY.href,
+  category: "",
+  categories: [],
+  categoryHref: "",
   district: ADMIN_KHULNA_DISTRICTS[0],
   section: "general",
   image: "",
   imageFileId: "",
-  caption: "ছবি: খুলনা মেইল",
+  caption: "",
   tags: [],
   isPublished: true,
 };
@@ -402,6 +421,7 @@ export default function AdminDashboard() {
   // Editor state
   const [form, setForm] = useState<EditorFormState>(EMPTY_FORM);
   const [savedReporters, setSavedReporters] = useState<string[]>([]);
+  const [savedCaptions, setSavedCaptions] = useState<string[]>([]);
   const [editorKey, setEditorKey] = useState(1);
   const [tagInput, setTagInput] = useState("");
   const [saving, setSaving] = useState(false);
@@ -435,22 +455,30 @@ export default function AdminDashboard() {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  // Restore user's last typed author title, history & metabox layout from localStorage
+  // Restore saved author title & caption history (for datalist suggestions only) & metabox layout
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setSavedReporters(readSavedReporterHistory());
+      setSavedCaptions(readSavedCaptionHistory());
       setEditorLayout(readEditorLayout());
-      const last = readLastReporter();
-      if (last) {
-        setForm((prev) =>
-          !prev.originalSlug && !prev.reporter
-            ? { ...prev, reporter: last }
-            : prev
-        );
-      }
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
+
+  const captionSuggestions = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const candidate of [
+      ...savedCaptions,
+      ...articles.map((item) => item.caption ?? ""),
+    ]) {
+      const trimmed = candidate.trim();
+      if (!trimmed || seen.has(trimmed)) continue;
+      seen.add(trimmed);
+      list.push(trimmed);
+    }
+    return list;
+  }, [articles, savedCaptions]);
 
   const authorSuggestions = useMemo(() => {
     const seen = new Set<string>();
@@ -709,7 +737,7 @@ export default function AdminDashboard() {
   }, [router, status]);
 
   function openNewPostEditor() {
-    setForm({ ...EMPTY_FORM, reporter: readLastReporter() });
+    setForm({ ...EMPTY_FORM });
     setEditorKey((prev) => prev + 1);
     setTagInput("");
     setView("editor");
@@ -767,7 +795,7 @@ export default function AdminDashboard() {
       section: article.section || "general",
       image: article.image || "",
       imageFileId: article.imageFileId || "",
-      caption: article.caption || "ছবি: খুলনা মেইল",
+      caption: article.caption || "",
       tags: Array.isArray(article.tags) ? article.tags : [],
       isPublished: article.isPublished,
     });
@@ -1131,7 +1159,7 @@ export default function AdminDashboard() {
       image: form.image.trim(),
       imageFileId: form.imageFileId.trim() || null,
       imageAlt: form.title.trim(),
-      caption: form.caption.trim() || "ছবি: খুলনা মেইল",
+      caption: form.caption.trim(),
       reporter: form.reporter.trim() || "নিজস্ব প্রতিবেদক, খুলনা",
       paragraphs: paragraphs.length > 0 ? paragraphs : [form.title.trim()],
       contentHtml: cleanHtml,
@@ -1205,6 +1233,10 @@ export default function AdminDashboard() {
       if (trimmedReporter) {
         writeLastReporter(trimmedReporter);
         setSavedReporters(addSavedReporterHistory(trimmedReporter));
+      }
+      const trimmedCaption = form.caption.trim();
+      if (trimmedCaption) {
+        setSavedCaptions(addSavedCaptionHistory(trimmedCaption));
       }
 
       try {
@@ -2329,22 +2361,14 @@ export default function AdminDashboard() {
                                 const nextCats = prev.categories.filter(
                                   (c) => !isTopNewsCategory(c)
                                 );
-                                const fallbackCat =
-                                  editorCategories.find(
-                                    (c) => !isTopNewsCategory(c.label)
-                                  ) ?? DEFAULT_REGULAR_CATEGORY;
-                                const finalCats =
-                                  nextCats.length > 0
-                                    ? nextCats
-                                    : [fallbackCat.label];
-                                const primaryLabel = finalCats[0];
+                                const primaryLabel = nextCats[0] ?? "";
                                 const primaryHref =
                                   editorCategories.find(
                                     (c) => c.label === primaryLabel
-                                  )?.href ?? fallbackCat.href;
+                                  )?.href ?? "";
                                 return {
                                   ...prev,
-                                  categories: finalCats,
+                                  categories: nextCats,
                                   category: primaryLabel,
                                   categoryHref: primaryHref,
                                   section: "general",
@@ -2638,6 +2662,9 @@ export default function AdminDashboard() {
                         </label>
                         <input
                           id="image-caption"
+                          name="image_caption"
+                          list="saved-image-captions"
+                          autoComplete="on"
                           type="text"
                           value={form.caption}
                           onChange={(e) =>
@@ -2646,9 +2673,17 @@ export default function AdminDashboard() {
                               caption: e.target.value,
                             }))
                           }
-                          placeholder="ছবি: খুলনা মেইল"
+                          placeholder={t(
+                            "Write image caption...",
+                            "ছবির ক্যাপশন লিখুন..."
+                          )}
                           className="w-full border border-[#c3c4c7] px-2.5 py-1.5 text-[13.5px] outline-none focus:border-brand-green"
                         />
+                        <datalist id="saved-image-captions">
+                          {captionSuggestions.map((item, idx) => (
+                            <option key={`${item}-${idx}`} value={item} />
+                          ))}
+                        </datalist>
                       </div>
                     </div>
                   );
@@ -2870,7 +2905,7 @@ export default function AdminDashboard() {
                           }))
                         }
                         placeholder="Enter secondary title here"
-                        className="w-full border border-[#8c8f94] bg-white px-4 py-2 text-[15px] font-medium text-[#1d2327] placeholder:text-slate-400 outline-none transition focus:border-brand-green focus:ring-1 focus:ring-brand-green sm:text-[16px]"
+                        className="w-full border border-[#c3c4c7] bg-white px-4 py-2 text-[15px] font-normal text-[#1d2327] placeholder:font-normal placeholder:text-slate-400 outline-none transition focus:border-brand-green sm:text-[16px]"
                       />
                       <input
                         type="text"
@@ -2890,7 +2925,7 @@ export default function AdminDashboard() {
                           "Enter news headline here...",
                           "এখানে সংবাদের শিরোনাম লিখুন..."
                         )}
-                        className="w-full border border-[#8c8f94] bg-white px-4 py-3 text-[20px] font-bold text-[#1d2327] placeholder:font-medium placeholder:text-slate-400 outline-none transition focus:border-brand-green focus:ring-1 focus:ring-brand-green sm:text-[22px]"
+                        className="w-full border border-[#c3c4c7] bg-white px-4 py-2.5 text-[18px] font-normal text-[#1d2327] placeholder:font-normal placeholder:text-slate-400 outline-none transition focus:border-brand-green sm:text-[20px]"
                       />
 
                       {/* Permalink Preview */}

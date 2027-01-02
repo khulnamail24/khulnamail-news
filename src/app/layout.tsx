@@ -1,17 +1,12 @@
 import type { Metadata } from "next";
-import { Hind_Siliguri, Plus_Jakarta_Sans } from "next/font/google";
+import { Hind_Siliguri } from "next/font/google";
 import "./globals.css";
 
 const hindSiliguri = Hind_Siliguri({
   variable: "--font-hind-siliguri",
   subsets: ["bengali", "latin"],
-  weight: ["400", "500", "600", "700"],
-});
-
-const plusJakartaSans = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["300", "400", "500", "600", "700"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -35,7 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="bn"
       data-scroll-behavior="smooth"
       suppressHydrationWarning
-      className={`${hindSiliguri.variable} ${plusJakartaSans.variable} h-full scroll-smooth antialiased`}
+      className={`${hindSiliguri.variable} h-full scroll-smooth antialiased`}
     >
       <body
         id="top"

@@ -26,13 +26,17 @@
   --color-brand-green-deep: var(--brand-green-deep);
   --color-brand-red: var(--brand-red);
   --color-nav-bar: var(--nav-bar);
-  --font-sans: var(--font-hind-siliguri), var(--font-jakarta), sans-serif;
+  --font-sans: var(--font-hind-siliguri), "Hind Siliguri", sans-serif;
+}
+
+html,
+body {
+  font-family: var(--font-sans);
 }
 
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: var(--font-sans);
 }
 
 .no-scrollbar::-webkit-scrollbar {

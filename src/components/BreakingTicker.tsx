@@ -40,7 +40,7 @@ function TickerSequence({
               key={key}
               href={item.href}
               tabIndex={duplicate ? -1 : undefined}
-              className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap px-4 text-[15px] font-medium text-[#141715] transition-colors hover:text-[#CC0000] dark:text-slate-100 dark:hover:text-emerald-400 sm:text-[15.5px]"
+              className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap px-4 text-[15px] font-medium text-[#141715] transition-colors hover:text-[#CC0000] dark:text-slate-100 dark:hover:text-emerald-400 sm:text-[16px]"
             >
               {inner}
             </Link>
@@ -50,7 +50,7 @@ function TickerSequence({
         return (
           <span
             key={key}
-            className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap px-4 text-[15px] font-medium text-[#141715] dark:text-slate-100 sm:text-[15.5px]"
+            className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap px-4 text-[15px] font-medium text-[#141715] dark:text-slate-100 sm:text-[16px]"
           >
             {inner}
           </span>
@@ -66,10 +66,10 @@ function BreakingTickerBar({ items }: { items: TickerHeadline[] }) {
   return (
     <aside
       aria-label="শিরোনাম"
-      className="fixed inset-x-0 bottom-0 z-40 flex h-[42px] w-full items-stretch border-t border-slate-300 shadow-[0_-2px_10px_rgba(0,0,0,0.12)] dark:border-slate-700 print:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex h-[44px] w-full items-stretch border-t border-slate-300 shadow-[0_-2px_10px_rgba(0,0,0,0.12)] dark:border-slate-700 print:hidden"
     >
       {/* Left Glossy Red শিরোনাম Badge */}
-      <div className="relative z-10 flex shrink-0 items-center justify-center bg-[linear-gradient(180deg,#E60000_0%,#B80000_55%,#8C0000_100%)] px-4 text-[15.5px] font-bold tracking-wide text-white shadow-[2px_0_6px_rgba(0,0,0,0.2)] sm:px-5 sm:text-[16.5px]">
+      <div className="relative z-10 flex shrink-0 items-center justify-center bg-[linear-gradient(180deg,#E60000_0%,#B80000_55%,#8C0000_100%)] px-4 text-[15px] font-bold tracking-wide text-white shadow-[2px_0_6px_rgba(0,0,0,0.2)] sm:px-5 sm:text-[16px]">
         <span>শিরোনাম</span>
       </div>
 
