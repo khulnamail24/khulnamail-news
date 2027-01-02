@@ -46,38 +46,56 @@ export default function ShortsSection({
     return unique;
   }, [liveShorts]);
 
-  const scrollByDirection = useCallback((direction: "left" | "right") => {
+  const scrollByDirection = useCallback(
+    (direction: "left" | "right") => {
+      if (allShorts.length <= 1) return;
+      const container = scrollRef.current;
+      const maxScroll = container
+        ? Math.max(0, container.scrollWidth - container.clientWidth)
+        : 0;
+
+      if (container && maxScroll > 4) {
+        const step = getCardStep(container);
+        if (direction === "right") {
+          if (container.scrollLeft >= maxScroll - 8) {
+            container.scrollTo({ left: 0, behavior: "smooth" });
+            setActiveIndex(0);
+          } else {
+            container.scrollBy({ left: step, behavior: "smooth" });
+          }
+        } else if (container.scrollLeft <= 8) {
+          container.scrollTo({ left: maxScroll, behavior: "smooth" });
+          setActiveIndex(allShorts.length - 1);
+        } else {
+          container.scrollBy({ left: -step, behavior: "smooth" });
+        }
+        return;
+      }
+
+      // Fewer items than container width (e.g. 2–5 shorts on desktop):
+      // still advance the active slide index smoothly for arrows, dots & auto-slide
+      setActiveIndex((prev) =>
+        direction === "right"
+          ? (prev + 1) % allShorts.length
+          : (prev - 1 + allShorts.length) % allShorts.length
+      );
+    },
+    [allShorts.length]
+  );
+
+  const scrollToSlide = useCallback((index: number) => {
+    setActiveIndex(index);
     const container = scrollRef.current;
     if (!container) return;
     const step = getCardStep(container);
     const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
-
-    if (maxScroll <= 4) return;
-
-    if (direction === "right") {
-      if (container.scrollLeft >= maxScroll - 8) {
-        container.scrollTo({ left: 0, behavior: "smooth" });
-      } else {
-        container.scrollBy({ left: step, behavior: "smooth" });
-      }
-    } else if (container.scrollLeft <= 8) {
-      container.scrollTo({ left: maxScroll, behavior: "smooth" });
-    } else {
-      container.scrollBy({ left: -step, behavior: "smooth" });
+    if (maxScroll > 4) {
+      const targetLeft = Math.min(maxScroll, Math.max(0, index * step));
+      container.scrollTo({ left: targetLeft, behavior: "smooth" });
     }
   }, []);
 
-  const scrollToSlide = useCallback((index: number) => {
-    const container = scrollRef.current;
-    if (!container) return;
-    const step = getCardStep(container);
-    const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
-    const targetLeft = Math.min(maxScroll, Math.max(0, index * step));
-    container.scrollTo({ left: targetLeft, behavior: "smooth" });
-    setActiveIndex(index);
-  }, []);
-
-  // Keep active indicator dot synchronized with horizontal scroll
+  // Keep active indicator dot synchronized with horizontal scroll when scrollable
   useEffect(() => {
     const container = scrollRef.current;
     if (!container) return;
@@ -86,7 +104,6 @@ export default function ShortsSection({
       const step = getCardStep(container);
       const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
       if (maxScroll <= 4) {
-        setActiveIndex(0);
         return;
       }
       if (container.scrollLeft >= maxScroll - 8) {
@@ -108,19 +125,13 @@ export default function ShortsSection({
     };
   }, [allShorts.length]);
 
-  // Smooth auto-slide every 3.5s (pauses on hover, touch, focus, or open modal)
+  // Smooth auto-slide every 3s (pauses on hover, touch, focus, or open modal)
   useEffect(() => {
     if (isPaused || activeShort || allShorts.length <= 1) return;
-    if (
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return;
-    }
 
     const timer = window.setInterval(() => {
       scrollByDirection("right");
-    }, 3500);
+    }, 3000);
 
     return () => window.clearInterval(timer);
   }, [activeShort, allShorts.length, isPaused, scrollByDirection]);
@@ -190,12 +201,16 @@ export default function ShortsSection({
           ref={scrollRef}
           className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-2"
         >
-          {allShorts.map((item) => (
+          {allShorts.map((item, idx) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setActiveShort(item)}
-              className="group relative aspect-[9/16] w-[210px] shrink-0 snap-start cursor-pointer overflow-hidden bg-slate-900 text-left shadow-md transition hover:shadow-xl sm:w-[235px] lg:w-[calc((100%-64px)/5)]"
+              className={`group relative aspect-[9/16] w-[210px] shrink-0 snap-start cursor-pointer overflow-hidden bg-slate-900 text-left shadow-md transition-all duration-300 hover:shadow-xl sm:w-[235px] lg:w-[calc((100%-64px)/5)] ${
+                activeIndex === idx
+                  ? "ring-2 ring-brand-red ring-offset-2 ring-offset-background"
+                  : ""
+              }`}
             >
               <Image
                 src={item.thumbnail}

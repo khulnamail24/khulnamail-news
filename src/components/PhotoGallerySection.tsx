@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { GalleryAlbum } from "@/data/photoGallery";
 
 function GalleryStackIcon({ className = "h-5 w-5" }: { className?: string }) {
@@ -32,6 +32,7 @@ export default function PhotoGallerySection({
   const [activeAlbumIndex, setActiveAlbumIndex] = useState<number>(0);
   const [activePhotoIndex, setActivePhotoIndex] = useState<number>(0);
   const [shareCopied, setShareCopied] = useState<boolean>(false);
+  const [isPaused, setIsPaused] = useState<boolean>(false);
 
   const allAlbums = liveAlbums;
   const safeAlbumIndex =
@@ -39,7 +40,11 @@ export default function PhotoGallerySection({
       ? activeAlbumIndex
       : 0;
   const activeAlbum = allAlbums[safeAlbumIndex];
-  const activePhoto = activeAlbum?.photos[activePhotoIndex] ?? activeAlbum?.photos[0];
+  const safePhotoIndex =
+    activeAlbum && activePhotoIndex < activeAlbum.photos.length
+      ? activePhotoIndex
+      : 0;
+  const activePhoto = activeAlbum?.photos[safePhotoIndex] ?? activeAlbum?.photos[0];
 
   useEffect(() => {
     if (!shareCopied) return;
@@ -47,22 +52,51 @@ export default function PhotoGallerySection({
     return () => window.clearTimeout(timer);
   }, [shareCopied]);
 
-  function handleSelectAlbum(index: number) {
+  const handleSelectAlbum = useCallback((index: number) => {
     setActiveAlbumIndex(index);
     setActivePhotoIndex(0);
-  }
+  }, []);
 
-  function handlePrevPhoto() {
-    setActivePhotoIndex((prev) =>
-      prev === 0 ? activeAlbum.photos.length - 1 : prev - 1
-    );
-  }
+  const handlePrevPhoto = useCallback(() => {
+    if (!activeAlbum || allAlbums.length === 0) return;
+    if (safePhotoIndex > 0) {
+      setActivePhotoIndex(safePhotoIndex - 1);
+      return;
+    }
+    const prevAlbumIdx =
+      safeAlbumIndex === 0 ? allAlbums.length - 1 : safeAlbumIndex - 1;
+    const prevAlbum = allAlbums[prevAlbumIdx];
+    setActiveAlbumIndex(prevAlbumIdx);
+    setActivePhotoIndex(Math.max(0, prevAlbum.photos.length - 1));
+  }, [activeAlbum, allAlbums, safeAlbumIndex, safePhotoIndex]);
 
-  function handleNextPhoto() {
-    setActivePhotoIndex((prev) =>
-      prev === activeAlbum.photos.length - 1 ? 0 : prev + 1
-    );
-  }
+  const handleNextPhoto = useCallback(() => {
+    if (!activeAlbum || allAlbums.length === 0) return;
+    if (safePhotoIndex < activeAlbum.photos.length - 1) {
+      setActivePhotoIndex(safePhotoIndex + 1);
+      return;
+    }
+    const nextAlbumIdx =
+      safeAlbumIndex === allAlbums.length - 1 ? 0 : safeAlbumIndex + 1;
+    setActiveAlbumIndex(nextAlbumIdx);
+    setActivePhotoIndex(0);
+  }, [activeAlbum, allAlbums, safeAlbumIndex, safePhotoIndex]);
+
+  const totalSlideCount = allAlbums.reduce(
+    (sum, album) => sum + album.photos.length,
+    0
+  );
+
+  // Auto-slide across photos and albums (pauses on hover/focus)
+  useEffect(() => {
+    if (isPaused || totalSlideCount <= 1) return;
+
+    const timer = window.setInterval(() => {
+      handleNextPhoto();
+    }, 3500);
+
+    return () => window.clearInterval(timer);
+  }, [isPaused, totalSlideCount, handleNextPhoto]);
 
   async function handleShare() {
     const shareUrl =
@@ -103,7 +137,13 @@ export default function PhotoGallerySection({
         {/* 2-Column Interactive Gallery */}
         <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12">
           {/* Left Main Photo Viewer */}
-          <div className="lg:col-span-9 lg:border-r lg:border-white/20 lg:pr-5">
+          <div
+            className="lg:col-span-9 lg:border-r lg:border-white/20 lg:pr-5"
+            onMouseEnter={() => setIsPaused(true)}
+            onMouseLeave={() => setIsPaused(false)}
+            onFocus={() => setIsPaused(true)}
+            onBlur={() => setIsPaused(false)}
+          >
             {/* White-bordered Main Photo Stage */}
             <div className="group relative aspect-[16/10] w-full overflow-hidden border-2 border-white/90 bg-black lg:h-[460px] xl:h-[510px]">
               <Image
@@ -202,7 +242,7 @@ export default function PhotoGallerySection({
             {/* Centered 5-Photo Thumbnail Strip */}
             <div className="no-scrollbar mt-2 flex items-center justify-start gap-2.5 overflow-x-auto pb-1 sm:justify-center">
               {activeAlbum.photos.map((photo, index) => {
-                const isSelected = index === activePhotoIndex;
+                const isSelected = index === safePhotoIndex;
                 return (
                   <button
                     key={photo.id}

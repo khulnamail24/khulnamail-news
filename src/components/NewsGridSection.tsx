@@ -72,16 +72,16 @@ export default function NewsGridSection({
       className="mx-auto w-full max-w-[1440px] px-4 pb-10 sm:px-6 lg:px-8"
     >
       <div className="border-t border-slate-200 pt-6 dark:border-slate-800">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[374px_minmax(0,1fr)_340px] lg:gap-0 xl:grid-cols-[374px_minmax(0,1fr)_360px]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[374px_minmax(0,1fr)_340px] lg:items-start lg:gap-0 xl:grid-cols-[374px_minmax(0,1fr)_360px]">
           {/* Left Column: 3 Cards with exact 354x201 image */}
-          <div className="flex flex-col justify-between divide-y divide-slate-200 dark:divide-slate-800 lg:pr-5">
+          <div className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800 lg:pr-5">
             {leftItems.map((item) => (
               <OuterVerticalCard key={item.id} item={item} />
             ))}
           </div>
 
           {/* Center Column: 6 Compact Horizontal Cards */}
-          <div className="flex flex-col justify-between divide-y divide-slate-200 dark:divide-slate-800 lg:border-x lg:border-slate-200 lg:px-5 dark:lg:border-slate-800">
+          <div className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800 lg:border-x lg:border-slate-200 lg:px-5 dark:lg:border-slate-800">
             {centerItems.map((item) => (
               <CenterCompactCard key={item.id} item={item} />
             ))}
